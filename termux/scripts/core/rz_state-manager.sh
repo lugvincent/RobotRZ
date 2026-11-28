@@ -12,7 +12,11 @@
 # DESCRIPTION FONCTIONNELLE
 # -------------------------
 #   - Recoit les trames VPIV via mosquitto_sub (topic SE/commande)
-#   - Traite les modules : CfgS, Mtr, Gyro, MG, STT
+#   - Traite les modules : CfgS, Mtr, STT, et (v2.0) Gyro, Mag, Sys :
+#     un ordre de mode ou de paramètres d'un capteur SE est VALIDÉ, écrit dans son
+#     fichier *_runtime.json, puis le manager du capteur est RELANCÉ. Au démarrage,
+#     le manager relit ce fichier et renvoie lui-même l'accusé réel à SP
+#     ($I:Gyro:modeGyro:*:<mode>#...) : c'est cet accusé, et lui seul, qui confirme.
 #   - Met a jour global.json apres chaque changement d'etat (ecriture atomique)
 #   - Calcule STT.context selon modeRZ / typePtge / mouvement moteur (Mtr.state)
 #   - Copie global.json vers /sdcard/Tasker/RobotRZ/ apres chaque ecriture
@@ -73,7 +77,16 @@
 #   config/keys.json, config/global.json
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 1.9  (06/08/2026 -- correctif Claude : suppression du -C1 dans
+# VERSION : 2.0  (28/11/2026 -- correctif Claude : APPLICATION À CHAUD DES CAPTEURS SE.
+#           AVANT : le cas "Gyro"|"MG" se contentait d'écrire l'ordre reçu dans
+#           fifo_termux_in -- or cette FIFO est la file de SORTIE vers SP (lue
+#           seulement par rz_vpiv_parser.sh, qui la publie sur SE/statut). Effets
+#           constatés le 28/11/2026 : (1) l'ordre n'atteignait jamais le manager du
+#           capteur (qui ne lit sa config qu'au démarrage), (2) il revenait à SP et
+#           bouclait, (3) "MG" ne correspondait pas au nom Table A "Mag" : les
+#           ordres Mag étaient ignorés. Voir appliquer_config_capteur().
+#           Le nom "MG" reste accepté par compatibilité.)
+# VERSION PRÉCÉDENTE : 1.9  (06/08/2026 -- correctif Claude : suppression du -C1 dans
 #           la boucle MQTT principale, remplace par une connexion
 #           persistante. -C1 (introduit en v1.7) forcait une reconnexion
 #           apres chaque message, creant une fenetre morte ~0.5s pendant
@@ -92,7 +105,9 @@
 BASE_DIR="/data/data/com.termux/files/home/robotRZ-smartSE/termux"
 GLOBAL_CONFIG="$BASE_DIR/config/global.json"
 LOG_FILE="$BASE_DIR/logs/state_manager.log"
-FIFO_IN="$BASE_DIR/fifo/fifo_termux_in"
+LOG_DIR="$BASE_DIR/logs"
+SCRIPTS_DIR="$BASE_DIR/scripts"
+CONFIG_DIR="$BASE_DIR/config"
 
 # Chemin Tasker -- requis par RZ_OuvreEtat pour lire l'etat SE
 TASKER_GLOBAL="/sdcard/Tasker/RobotRZ/global.json"
@@ -231,6 +246,117 @@ handle_state_transition() {
 }
 
 # =============================================================================
+# FONCTION : appliquer_config_capteur  (v2.0, 28/11/2026)
+#
+# Applique À CHAUD un ordre SP sur un capteur SE (Gyro, Mag, Sys) :
+#   1. reconnaît le capteur et la propriété (sinon : refus) ;
+#   2. VALIDE la valeur selon la Table A (liste de modes, objet JSON, nombre) ;
+#   3. l'écrit dans le fichier *_runtime.json du capteur (écriture atomique
+#      .tmp + mv), au chemin lu par le manager (.gyro / .mag / .sys) ;
+#   4. RELANCE le manager (arrêt puis démarrage, comme rz_start.sh) : au
+#      démarrage il relit le fichier et envoie lui-même les accusés réels
+#      ($I:<VAR>:<prop>:*:<valeur>#). C'est la seule confirmation envoyée à SP.
+# En cas de refus : $I:COM:warn:SE:"..."# vers SP, rien n'est modifié.
+#
+# PRÉCAUTIONS
+#   - Le changement dure jusqu'au prochain check_config.sh, qui régénère les
+#     *_runtime.json depuis courant_init.json. C'est voulu : SP reste maître et
+#     renvoie sa configuration après SE_READY.
+#   - Relancer un manager coupe son flux une à deux secondes : normal.
+# =============================================================================
+envoyer_sp() {
+    mosquitto_pub -h "$MQTT_HOST" -p 1883 \
+        -u "$MQTT_USER" -P "$MQTT_PASS" \
+        -t "SE/statut" -m "$1"
+}
+
+appliquer_config_capteur() {
+    local module="$1" prop="$2" valeur="$3"
+    local fichier cle script journal motif modes_ok
+
+    # --- 1. Quel capteur ? (fichier runtime, clé JSON, script, journal, motif pgrep) ---
+    case "$module" in
+        "Gyro")
+            fichier="$CONFIG_DIR/gyro_runtime.json"; cle="gyro"
+            script="$SCRIPTS_DIR/sensors/gyro/rz_gyro_manager.sh"; journal="gyro_manager"; motif="rz_gyro_manager"
+            modes_ok="OFF DATACont DATAMoy ALERTE" ;;
+        "Mag"|"MG")                                   # "MG" : ancien nom, gardé par compatibilité
+            module="Mag"
+            fichier="$CONFIG_DIR/mag_runtime.json"; cle="mag"
+            script="$SCRIPTS_DIR/sensors/Mg/rz_mg_manager.sh"; journal="mg_manager"; motif="rz_mg_manager"
+            modes_ok="OFF DATABrutCont DATAGeoCont DATAGeoMoy DATAMgCont DATAMgMoy" ;;
+        "Sys")
+            fichier="$CONFIG_DIR/sys_runtime.json"; cle="sys"
+            script="$SCRIPTS_DIR/sensors/sys/rz_sys_monitor.sh"; journal="sys_monitor"; motif="rz_sys_monitor"
+            modes_ok="OFF FLOW MOY ALERTE" ;;
+        *)
+            log "$module.$prop : capteur sans application à chaud -- ignoré" "WARN"
+            return ;;
+    esac
+
+    # --- 2. Validation de la valeur selon la propriété (Table A) ---
+    local filtre_jq                                   # expression jq qui pose la valeur
+    case "$prop" in
+        modeGyro|modeMg|modeSys)
+            # Le mode doit faire partie de la liste exacte (espaces ajoutés pour un test « mot entier »)
+            if [[ " $modes_ok " != *" $valeur "* ]]; then
+                log "$module.$prop = '$valeur' refusé (attendu : $modes_ok)" "WARN"
+                envoyer_sp "\$I:COM:warn:SE:\"$module.$prop refusé : $valeur hors liste\"#"
+                return
+            fi
+            filtre_jq=".${cle}.${prop} = \$v" ;;
+        paraGyro|paraMg|paraSys)
+            # Doit être un objet JSON ; il REMPLACE l'objet entier (comme le décrit la Table A)
+            if ! echo "$valeur" | jq -e 'type == "object"' >/dev/null 2>&1; then
+                log "$module.$prop refusé : objet JSON attendu" "WARN"
+                envoyer_sp "\$I:COM:warn:SE:\"$module.$prop refusé : objet JSON attendu\"#"
+                return
+            fi
+            filtre_jq=".${cle}.${prop} = (\$v | fromjson)" ;;
+        angleVSEBase)
+            # Entier 0..3600 (deg × 10)
+            if ! [[ "$valeur" =~ ^[0-9]+$ ]] || [ "$valeur" -gt 3600 ]; then
+                log "$module.$prop = '$valeur' refusé (entier 0..3600 attendu)" "WARN"
+                envoyer_sp "\$I:COM:warn:SE:\"$module.$prop refusé : 0..3600 attendu\"#"
+                return
+            fi
+            filtre_jq=".${cle}.${prop} = (\$v | tonumber)" ;;
+        *)
+            log "$module.$prop : propriété non pilotable à chaud -- ignorée" "WARN"
+            return ;;
+    esac
+
+    # --- 3. Écriture atomique dans le fichier runtime ---
+    # Fichier absent (check_config.sh jamais lancé) : on part d'un objet vide ; le
+    # manager complètera les paramètres manquants avec ses valeurs par défaut.
+    [ -f "$fichier" ] || echo "{\"$cle\":{}}" > "$fichier"
+    if jq --arg v "$valeur" "$filtre_jq" "$fichier" > "${fichier}.tmp" 2>/dev/null; then
+        mv "${fichier}.tmp" "$fichier"
+        log "$module.$prop = $valeur écrit dans $(basename "$fichier")" "UPDATE"
+    else
+        rm -f "${fichier}.tmp"
+        log "$module.$prop : écriture impossible dans $fichier" "ERROR"
+        envoyer_sp "\$I:COM:warn:SE:\"$module.$prop : écriture config impossible\"#"
+        return
+    fi
+
+    # --- 4. Relance du manager (il renverra lui-même l'accusé réel à SP) ---
+    local pids
+    pids=$(pgrep -f "$motif")
+    if [ -n "$pids" ]; then
+        # shellcheck disable=SC2086   # découpage voulu : plusieurs PID possibles
+        kill $pids 2>/dev/null
+        sleep 0.5
+    fi
+    if [ -f "$script" ]; then
+        nohup bash "$script" >> "$LOG_DIR/${journal}.log" 2>&1 &
+        log "$module : manager relancé (PID $!) -- accusé attendu de sa part" "UPDATE"
+    else
+        log "$module : script introuvable ($script)" "ERROR"
+    fi
+}
+
+# =============================================================================
 # FONCTION : process_mqtt_command
 # =============================================================================
 process_mqtt_command() {
@@ -307,8 +433,12 @@ process_mqtt_command() {
                         ;;
                 esac
                 ;;
-            "Gyro"|"MG")
-                printf '%s\n' "$msg" > "$FIFO_IN"
+            "Gyro"|"Mag"|"MG"|"Sys")
+                # (v2.0) Application à chaud, voir appliquer_config_capteur().
+                # AVANT : printf "$msg" > fifo_termux_in -- renvoyait l'ordre à SP.
+                if [[ "$TYPE" == "V" ]]; then
+                    appliquer_config_capteur "$MODULE" "$PROP" "$VALUE"
+                fi
                 ;;
             *)
                 log "Module inconnu ou ignore : $MODULE" "DEBUG"

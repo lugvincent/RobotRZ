@@ -65,7 +65,17 @@
 #   - fifo_termux_in: pipe nommée créée par fifo_manager.sh (obligatoire)
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.0  (Conformité Table A - VPIV corrigés - MQTT réel)
+# VERSION : 2.1  (28/11/2026 - correctif Claude) :
+#   1. lecture robuste du capteur (valeurs imbriquées sous le nom du capteur) ;
+#   2. plus de simulation silencieuse : capteur illisible = aucune donnée publiée,
+#      statusGyro ERROR, simulation seulement si RZ_SIMULATION=1 ;
+#   3. paraGyro et angleVSEBase relus au BON endroit de gyro_runtime.json
+#      (check_config.sh les écrit sous « .gyro » ; la v2.0 les cherchait à la
+#      racine et prenait donc toujours les valeurs par défaut, sans le dire) ;
+#   4. une acquisition ratée saute l'envoi (« acquire_measure || continue »).
+#   Le mode peut désormais changer en cours de route : rz_state-manager.sh v2.0
+#   met à jour gyro_runtime.json et RELANCE ce script, qui renvoie ses accusés.
+# VERSION PRÉCÉDENTE : 2.0  (Conformité Table A - VPIV corrigés - MQTT réel)
 # DATE    : 2026-03-03
 # =============================================================================
 
@@ -173,7 +183,7 @@ load_config() {
     # Chemin différent selon que c'est gyro_runtime.json ou courant_init.json
     local para_prefix
     if [ "$src_file" = "$RUNTIME_JSON" ]; then
-        para_prefix=""       # gyro_runtime.json : champs à la racine
+        para_prefix=".gyro"  # gyro_runtime.json : champs sous .gyro (v2.1 ; v2.0 disait « racine », à tort)
     else
         para_prefix=".gyro"  # courant_init.json : champs sous .gyro
     fi
@@ -234,10 +244,17 @@ read_real_sensor() {
         return 1   # Capteur indisponible
     fi
 
-    # Conversion rad/s → rad/s×100 (entier, pas de float)
-    x=$(echo "$raw" | jq -r '.values[0] * 100 | round | tonumber' 2>/dev/null)
-    y=$(echo "$raw" | jq -r '.values[1] * 100 | round | tonumber' 2>/dev/null)
-    z=$(echo "$raw" | jq -r '.values[2] * 100 | round | tonumber' 2>/dev/null)
+    # (v2.1, 28/11/2026) Extraction ROBUSTE des valeurs : termux-sensor peut renvoyer
+    # { "<nom du capteur>": { "values": [...] } } (valeurs SOUS le nom du capteur)
+    # et non { "values": [...] }. L'ancienne lecture « .values[0] » échouait alors
+    # en silence, et le script basculait sur la SIMULATION : données inventées
+    # publiées comme réelles. On cherche donc « values » à n'importe quel niveau.
+    local vals
+    vals=$(echo "$raw" | jq -c '[.. | objects | select(has("values")) | .values] | first // empty' 2>/dev/null)
+    [ -z "$vals" ] && return 1
+    x=$(echo "$vals" | jq -r '.[0] * 100 | round' 2>/dev/null)
+    y=$(echo "$vals" | jq -r '.[1] * 100 | round' 2>/dev/null)
+    z=$(echo "$vals" | jq -r '.[2] * 100 | round' 2>/dev/null)
 
     # Vérification que les valeurs sont bien numériques
     if [ -z "$x" ] || [ -z "$y" ] || [ -z "$z" ]; then
@@ -266,12 +283,31 @@ simulate_measure() {
 # Remplit les variables globales x, y, z.
 
 acquire_measure() {
-    if ! read_real_sensor; then
-        # Capteur indisponible : simulation (développement)
-        simulate_measure
-        # Déscommenter la ligne suivante pour signaler l'absence de capteur en prod :
-        # update_status "ERROR" && return
+    # (v2.1, 28/11/2026) PLUS DE SIMULATION SILENCIEUSE. Avant : si le capteur réel
+    # était illisible, des valeurs ALÉATOIRES étaient publiées comme réelles
+    # (constaté le 28/11 : valeurs sans rapport avec la rotation du téléphone).
+    # Désormais : capteur illisible -> rien n'est publié, un seul message dans le
+    # journalTrue, et une pause d'1 s (pas de boucle folle).
+    # La simulation reste possible pour le développement : lancer le script avec
+    # RZ_SIMULATION=1 (ex. RZ_SIMULATION=1 bash scripts/sensors/gyro/rz_gyro_manager.sh).
+    if read_real_sensor; then
+        if [ "${capteur_illisible:-0}" = "1" ]; then
+            capteur_illisible=0
+            log "Capteur réel de nouveau lisible" ; update_status "OK"
+        fi
+        return 0
     fi
+    if [ "${RZ_SIMULATION:-0}" = "1" ]; then
+        simulate_measure
+        return 0
+    fi
+    if [ "${capteur_illisible:-0}" != "1" ]; then
+        capteur_illisible=1
+        log "ERREUR : capteur réel illisible (termux-sensor) -- AUCUNE donnée publiée. Pour simuler : RZ_SIMULATION=1"
+        update_status "ERROR"
+    fi
+    sleep 1
+    return 1
 }
 
 # =============================================================================
@@ -306,7 +342,7 @@ mode_dataCont() {
 
         sleep "$period"
 
-        acquire_measure
+        acquire_measure || continue   # (v2.1) capteur illisible : on saute
         apply_noise_filter   # Supprime le bruit, pas de seuil alerte en mode continu
 
         # Publication du flux vers SP (Table A : dataContGyro)
@@ -340,7 +376,7 @@ mode_dataMoy() {
 
         while [ "$count" -lt "$nbValPourMoy" ]; do
 
-            acquire_measure
+            acquire_measure || continue   # (v2.1) capteur illisible : on saute
             apply_noise_filter
 
             # Règle Table A : n'intégrer dans la moyenne que les valeurs non nulles
@@ -380,7 +416,7 @@ mode_alerte() {
 
     while [ "$modeGyro" = "ALERTE" ]; do
 
-        acquire_measure
+        acquire_measure || continue   # (v2.1) capteur illisible : on saute
         apply_noise_filter
 
         # Correction tangage : on soustrait l'angle de référence machine (angleVSEBase)
@@ -409,7 +445,7 @@ mode_alerte() {
 
 main() {
     log "=========================================="
-    log "Démarrage rz_gyro_manager.sh  v2.0"
+    log "Démarrage rz_gyro_manager.sh  v2.1"
     log "=========================================="
 
     # Vérification des dépendances

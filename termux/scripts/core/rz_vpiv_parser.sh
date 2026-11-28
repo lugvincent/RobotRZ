@@ -24,10 +24,13 @@
 #    - CAT=V/F (Consignes)   → selon MODULE :
 #        CamSE               → rz_camera_manager.sh
 #        Appli/Zoom/TTS      → fifo_tasker_in
-#        CfgS                → fifo_termux_in (state-manager)
-#        autres              → fifo_termux_in
+#        TorchSE / Voice     → gestionnaires dédiés
+#        CfgS, Gyro, Mag, Sys, Mtr, STT et autres : RIEN ici (v2.6) —
+#                              rz_state-manager.sh est lui-même abonné à
+#                              SE/commande et les traite directement.
 #    - CAT=A (Voice intent)  → fifo_tasker_in si MODULE=Voice
-#    - CAT=I/E               → fifo_termux_in
+#    - CAT=I/E               → seulement Urg (ACK $I:Urg) et Voice (TTS urgence) ;
+#                              le reste est traité par rz_state-manager.sh (v2.6)
 #      EXCEPTION (v2.4) : MODULE=STT + PROP=intent → fichier de
 #      corrélation dédié, PAS fifo_termux_in (voir NOUVEAUTÉS v2.4)
 # 6. ACK VPIV (COM:info) envoyé sur SE/statut pour chaque trame traitée
@@ -44,7 +47,8 @@
 # ------------
 #   Écoute  : MQTT topic SE/commande  (mosquitto_sub)
 #   Publie  : MQTT topic SE/statut    (ACK, erreurs)
-#   Écrit   : fifo/fifo_termux_in     (state-manager, managers capteurs)
+#   Écrit   : fifo/fifo_termux_in     (= FILE DE SORTIE vers SP : tout ce qui y est
+#                                       écrit est publié sur SE/statut, voir main())
 #   Écrit   : fifo/fifo_tasker_in     (Tasker bridge)
 #   Écrit   : fifo/fifo_appli_in      (rz_appli_manager.sh — CAT=A)
 #   Écrit   : fifo/fifo_voice_in    (rz_voice_manager.sh — TTS, vol, output)
@@ -76,7 +80,20 @@
 #                               fallback polling 300ms si absent
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.5  (06/08/2026 -- correctif Claude : suppression du -C1 dans
+# VERSION : 2.6  (28/11/2026 -- correctif Claude : FIN DE L'ÉCHO DES ORDRES.
+#           fifo_termux_in n'est lue que par la boucle « FIFO → MQTT SE/statut »
+#           de ce script : c'est la file de SORTIE vers SP, pas une entrée des
+#           managers (aucun autre script ne la lit). Y écrire un ordre reçu de SP
+#           le renvoyait donc tel quel à SP. Constaté le 28/11/2026 : un
+#           $V:Gyro:modeGyro:*:DATACont# faisait des allers-retours SE <-> SP,
+#           en doublant à chaque tour (ce script ET rz_state-manager.sh l'écrivaient).
+#           Corrigé : les ordres V/F des modules sans gestionnaire dédié, et les
+#           trames I/E autres que Urg, ne sont plus écrits dans fifo_termux_in.
+#           Leur traitement réel est dans rz_state-manager.sh (abonné à
+#           SE/commande). L'ACK générique de réception ($I:COM:info:SE:ACK_...#)
+#           est conservé : il ne porte pas la propriété et ne peut pas boucler.
+#           Côté SP, fn_parse_vpiv_v3 v3.1 ignore aussi tout $V/$A venant de SE.)
+# VERSION PRÉCÉDENTE : 2.5  (06/08/2026 -- correctif Claude : suppression du -C1 dans
 #           la boucle MQTT principale, remplace par une connexion
 #           persistante. Meme defaut et meme correctif que rz_state-
 #           manager.sh v1.9 le meme jour -- fenetre morte ~0.5s apres
@@ -338,9 +355,11 @@ process_command() {
                     write_fifo "$FIFO_TASKER" "$msg"
                     ;;
 
-                # Configuration système → state-manager via fifo_termux_in
+                # Configuration système : traitée par rz_state-manager.sh, abonné
+                # lui-même à SE/commande. (v2.6) PLUS d'écriture dans fifo_termux_in :
+                # c'est la file de sortie vers SP, elle renvoyait l'ordre à SP.
                 "CfgS")
-                    write_fifo "$FIFO_TERMUX" "$msg"
+                    log "CfgS : traité par rz_state-manager.sh (pas d'écho vers SP)"
                     ;;
 
                 # Torche → gestionnaire dédié
@@ -354,10 +373,12 @@ process_command() {
                     write_fifo "$FIFO_VOICE" "$msg"
                     ;;
 
-                
-                # Tous les autres modules → fifo_termux_in (managers capteurs)
+                # Tous les autres modules (Gyro, Mag, Sys, Mtr, STT...) : traités
+                # par rz_state-manager.sh (abonné à SE/commande), qui met à jour
+                # la configuration du capteur et relance son manager (v2.0).
+                # (v2.6) PLUS d'écriture dans fifo_termux_in : voir VERSION.
                 *)
-                    write_fifo "$FIFO_TERMUX" "$msg"
+                    log "$MODULE.$PROP : délégué à rz_state-manager.sh (pas d'écho vers SP)"
                     ;;
             esac
             ;;
@@ -387,11 +408,12 @@ process_command() {
                 return
             fi
 
-            # ACK urgence systématique
+            # ACK urgence systématique (trame I, voulue : SP sait que SE a reçu l'urgence)
+            # (v2.6) Les autres trames I/E venant de SP ne sont PLUS renvoyées à SP
+            # (ex. le relais $I:Mtr:state, traité par rz_state-manager.sh) :
+            # les republier pouvait boucler de la même façon que les ordres V.
             if [[ "$MODULE" == "Urg" ]]; then
                 write_fifo "$FIFO_TERMUX" "\$I:Urg:${PROP}:SE:${VAL}#"
-            else
-                write_fifo "$FIFO_TERMUX" "$msg"
             fi
             # Propagation urgences vers Voice (TTS urgence interruptif)
             if [[ "$CAT" == "E" && "$MODULE" == "Urg" ]]; then
@@ -434,7 +456,7 @@ process_command() {
 
 main() {
     log "=========================================="
-    log "Démarrage rz_vpiv_parser.sh  v2.5"
+    log "Démarrage rz_vpiv_parser.sh  v2.6"
     log "=========================================="
 
     # Vérification dépendances

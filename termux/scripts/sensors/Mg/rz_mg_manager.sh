@@ -77,7 +77,17 @@
 #   - fifo_termux_in: pipe nommée créée par fifo_manager.sh
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.0  (Conformité Table A complète - FIFO - 6 modes)
+# VERSION : 2.1  (28/11/2026 - correctif Claude) :
+#   1. lecture robuste du capteur (valeurs imbriquées sous le nom du capteur) ;
+#   2. plus de simulation silencieuse : capteur illisible = aucune donnée publiée
+#      (un avertissement COM vers SP), simulation seulement si RZ_SIMULATION=1.
+#      Constaté le 28/11 : le cap publié ne suivait pas la rotation du téléphone
+#      et valait souvent 0 -> c'était la simulation (y aléatoire mis à 0 par le
+#      filtre de bruit, d'où atan2(0, x) = 0) ;
+#   3. cap NON publié quand x et y valent 0 après filtrage (cap indéfini) ;
+#   4. le mode peut changer en cours de route : rz_state-manager.sh v2.0 met à jour
+#      mag_runtime.json et RELANCE ce script, qui renvoie ses accusés.
+# VERSION PRÉCÉDENTE : 2.0  (Conformité Table A complète - FIFO - 6 modes)
 # DATE    : 2026-03-03
 # =============================================================================
 
@@ -200,10 +210,17 @@ read_real_sensor() {
         return 1
     fi
 
-    # Conversion µT → µT×100 (entier) — règle Table A : pas de float
-    x=$(echo "$raw" | jq -r '.values[0] * 100 | round | tonumber' 2>/dev/null)
-    y=$(echo "$raw" | jq -r '.values[1] * 100 | round | tonumber' 2>/dev/null)
-    z=$(echo "$raw" | jq -r '.values[2] * 100 | round | tonumber' 2>/dev/null)
+    # (v2.1, 28/11/2026) Extraction ROBUSTE des valeurs : termux-sensor peut renvoyer
+    # { "<nom du capteur>": { "values": [...] } } (valeurs SOUS le nom du capteur)
+    # et non { "values": [...] }. L'ancienne lecture « .values[0] » échouait alors
+    # en silence, et le script basculait sur la SIMULATION : données inventées
+    # publiées comme réelles. On cherche donc « values » à n'importe quel niveau.
+    local vals
+    vals=$(echo "$raw" | jq -c '[.. | objects | select(has("values")) | .values] | first // empty' 2>/dev/null)
+    [ -z "$vals" ] && return 1
+    x=$(echo "$vals" | jq -r '.[0] * 100 | round' 2>/dev/null)
+    y=$(echo "$vals" | jq -r '.[1] * 100 | round' 2>/dev/null)
+    z=$(echo "$vals" | jq -r '.[2] * 100 | round' 2>/dev/null)
 
     [ -z "$x" ] || [ -z "$y" ] || [ -z "$z" ] && return 1
     return 0
@@ -225,9 +242,31 @@ simulate_measure() {
 # =============================================================================
 
 acquire_measure() {
-    if ! read_real_sensor; then
-        simulate_measure   # Fallback développement
+    # (v2.1, 28/11/2026) PLUS DE SIMULATION SILENCIEUSE. Avant : si le capteur réel
+    # était illisible, des valeurs ALÉATOIRES étaient publiées comme réelles
+    # (constaté le 28/11 : valeurs sans rapport avec la rotation du téléphone).
+    # Désormais : capteur illisible -> rien n'est publié, un seul message dans le
+    # journalFalse, et une pause d'1 s (pas de boucle folle).
+    # La simulation reste possible pour le développement : lancer le script avec
+    # RZ_SIMULATION=1 (ex. RZ_SIMULATION=1 bash scripts/sensors/Mg/rz_mg_manager.sh).
+    if read_real_sensor; then
+        if [ "${capteur_illisible:-0}" = "1" ]; then
+            capteur_illisible=0
+            log "Capteur réel de nouveau lisible"
+        fi
+        return 0
     fi
+    if [ "${RZ_SIMULATION:-0}" = "1" ]; then
+        simulate_measure
+        return 0
+    fi
+    if [ "${capteur_illisible:-0}" != "1" ]; then
+        capteur_illisible=1
+        log "ERREUR : capteur réel illisible (termux-sensor) -- AUCUNE donnée publiée. Pour simuler : RZ_SIMULATION=1"
+        send_vpiv "\$I:COM:warn:SE:\"Mag : capteur illisible, aucune donnée\"#"
+    fi
+    sleep 1
+    return 1
 }
 
 # =============================================================================
@@ -276,7 +315,7 @@ mode_dataBrutCont() {
 
     while [ "$modeMg" = "DATABrutCont" ]; do
         sleep "$period"
-        acquire_measure
+        acquire_measure || continue   # (v2.1) capteur illisible : on saute
         # Pas de filtrage en mode brut : on envoie les valeurs telles quelles
         send_vpiv "\$F:Mag:dataContBrut:*:[${x},${y},${z}]#"
     done
@@ -298,8 +337,10 @@ mode_dataGeoCont() {
 
     while [ "$modeMg" = "DATAGeoCont" ]; do
         sleep "$period"
-        acquire_measure
+        acquire_measure || continue   # (v2.1) capteur illisible : on saute
         apply_noise_filter
+        # (v2.1) x et y nuls après filtrage : cap indéfini (atan2(0,0)), on ne publie pas
+        if [ "$x" -eq 0 ] && [ "$y" -eq 0 ]; then continue; fi
         compute_cap
         send_vpiv "\$F:Mag:DataContGeo:*:${cap_deg10}#"
     done
@@ -324,7 +365,7 @@ mode_dataGeoMoy() {
         local count=0 sumCap=0
 
         while [ "$count" -lt "$nbValPourMoy" ]; do
-            acquire_measure
+            acquire_measure || continue   # (v2.1) capteur illisible : on saute
             apply_noise_filter
 
             # N'intégrer que les mesures non nulles (au moins un axe non nul)
@@ -355,8 +396,10 @@ mode_dataMgCont() {
 
     while [ "$modeMg" = "DATAMgCont" ]; do
         sleep "$period"
-        acquire_measure
+        acquire_measure || continue   # (v2.1) capteur illisible : on saute
         apply_noise_filter
+        # (v2.1) x et y nuls après filtrage : cap indéfini (atan2(0,0)), on ne publie pas
+        if [ "$x" -eq 0 ] && [ "$y" -eq 0 ]; then continue; fi
         compute_cap
         send_vpiv "\$F:Mag:DataContMg:*:${cap_deg10}#"
     done
@@ -381,7 +424,7 @@ mode_dataMgMoy() {
         local count=0 sumCap=0
 
         while [ "$count" -lt "$nbValPourMoy" ]; do
-            acquire_measure
+            acquire_measure || continue   # (v2.1) capteur illisible : on saute
             apply_noise_filter
 
             if [ "$x" -ne 0 ] || [ "$y" -ne 0 ]; then

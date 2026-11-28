@@ -80,7 +80,11 @@
 #                               fallback polling 300ms si absent
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.6  (28/11/2026 -- correctif Claude : FIN DE L'ÉCHO DES ORDRES.
+# VERSION : 2.7  (28/11/2026 soir -- correctif Claude : FILE DE SORTIE FIABLE.
+#           La FIFO fifo_termux_in était ouverte et refermée à chaque trame :
+#           trames perdues et « Broken pipe » chez les managers. Voir la fonction
+#           lecteur_fifo_vers_mqtt().)
+# VERSION PRÉCÉDENTE : 2.6  (28/11/2026 -- correctif Claude : FIN DE L'ÉCHO DES ORDRES.
 #           fifo_termux_in n'est lue que par la boucle « FIFO → MQTT SE/statut »
 #           de ce script : c'est la file de SORTIE vers SP, pas une entrée des
 #           managers (aucun autre script ne la lit). Y écrire un ordre reçu de SP
@@ -450,13 +454,53 @@ process_command() {
 }
 
 # =============================================================================
+# FONCTION : lecteur_fifo_vers_mqtt  (v2.7, 28/11/2026)
+#
+# Publie sur SE/statut tout ce que les managers SE écrivent dans fifo_termux_in.
+#
+# AVANT (v2.6 et antérieures) : « read -r trame < FIFO » dans une boucle.
+#   Chaque tour OUVRAIT la FIFO, lisait UNE ligne, puis la REFERMAIT. Or quand
+#   le lecteur referme une FIFO, tout ce qui reste dans son tampon est PERDU, et
+#   un manager qui écrit à ce moment reçoit « Broken pipe » (constaté le 28/11 :
+#   journal de rz_gyro_manager.sh rempli de « echo: write error: Broken pipe »).
+#   Des trames étaient donc perdues au hasard, accusés de réception compris.
+#   En plus, un mosquitto_pub par trame (connexion + déconnexion au broker à
+#   chaque fois) limitait le débit à quelques trames par seconde.
+#
+# MAINTENANT :
+#   1. la FIFO est ouverte UNE fois, en lecture-écriture (« exec 3<> ») : il y a
+#      toujours un lecteur, elle ne se referme jamais entre deux trames, plus
+#      aucune perte ni « Broken pipe » ;
+#   2. UN seul mosquitto_pub permanent, en mode « -l » (une ligne lue = un
+#      message publié), relancé au bout de 2 s s'il s'arrête (coupure réseau) ;
+#   3. le journal ne note plus les flux de mesures ($F...), qui le remplissaient
+#      inutilement (plusieurs par seconde) ; toutes les autres trames y restent.
+# =============================================================================
+lecteur_fifo_vers_mqtt() {
+    exec 3<> "$FIFO_TERMUX"          # ouverture permanente lecture-écriture (jamais de fin de fichier)
+    while true; do
+        while read -r trame <&3; do
+            [ -n "$trame" ] || continue
+            case "$trame" in
+                \$F:*) ;;                                   # flux de mesures : pas journalisé
+                *) log "FIFO→MQTT : $trame" ;;
+            esac
+            printf '%s\n' "$trame"                          # vers mosquitto_pub -l (ci-dessous)
+        done | mosquitto_pub -h "$MQTT_BROKER" -p 1883 -u "$MQTT_USER" -P "$MQTT_PASS" \
+                   -t "SE/statut" -q 0 -l >/dev/null 2>&1
+        log "WARN : publication MQTT SE/statut interrompue -- relance dans 2 s"
+        sleep 2
+    done
+}
+
+# =============================================================================
 # BOUCLE PRINCIPALE — Daemon MQTT
 # Reconnexion automatique après chaque interruption mosquitto_sub.
 # =============================================================================
 
 main() {
     log "=========================================="
-    log "Démarrage rz_vpiv_parser.sh  v2.6"
+    log "Démarrage rz_vpiv_parser.sh  v2.7"
     log "=========================================="
 
     # Vérification dépendances
@@ -473,16 +517,9 @@ main() {
 
     log "Écoute MQTT sur $MQTT_BROKER/$MQTT_TOPIC ..."
 
-    # Boucle lecture FIFO → publication MQTT SE/statut (SE→SP)
-( while true; do
-    if read -r trame < "$FIFO_TERMUX"; then
-        if [ -n "$trame" ]; then
-            mosquitto_pub -h "$MQTT_BROKER" -p 1883 -u "$MQTT_USER" -P "$MQTT_PASS" -t "SE/statut" -m "$trame" -q 0 >/dev/null 2>&1
-            log "FIFO→MQTT : $trame"
-        fi
-    fi
-done ) &
-FIFO_READER_PID=$!
+    # Boucle lecture FIFO → publication MQTT SE/statut (SE→SP) — voir v2.7
+    lecteur_fifo_vers_mqtt &
+    FIFO_READER_PID=$!
 
     # Watcher vpiv_out.txt — commandes Tasker → SP
     watch_vpiv_out &

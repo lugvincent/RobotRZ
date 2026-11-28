@@ -65,7 +65,7 @@
 # - Le calcul de cap nécessite awk (atan2 non disponible en bash pur).
 # - Les valeurs µT sont multipliées par 100 pour éviter les flottants (règle Table A).
 # - Le capteur "MagneticField" Android peut varier selon le modèle de smartphone.
-#   Tester avec : termux-sensor -s "MagneticField" -n 1
+#   Tester avec : termux-sensor -s "Magnetometer" -n 1   (v2.2 : « MagneticField » n'existe pas sur le Doro)
 # - En mode Moy, la moyenne est calculée sur nbValPourMoy valeurs valides
 #   (valeur absolue > seuilMesure), pas sur un nombre fixe de lectures brutes.
 #
@@ -77,7 +77,12 @@
 #   - fifo_termux_in: pipe nommée créée par fifo_manager.sh
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.1  (28/11/2026 - correctif Claude) :
+# VERSION : 2.2  (28/11/2026 soir - correctif Claude) : capteur lu EN CONTINU
+#   (termux-sensor -n 1 renvoyait « {} » 4 fois sur 5) ; nom « Magnetometer »
+#   (le Doro n'a AUCUN capteur nommé « MagneticField » : c'est un
+#   « MMC3630KJ Magnetometer » -- le capteur n'était donc jamais trouvé) ;
+#   tolérance de 3 lectures ratées avant l'avertissement à SP.
+# VERSION PRÉCÉDENTE : 2.1  (28/11/2026 - correctif Claude) :
 #   1. lecture robuste du capteur (valeurs imbriquées sous le nom du capteur) ;
 #   2. plus de simulation silencieuse : capteur illisible = aucune donnée publiée
 #      (un avertissement COM vers SP), simulation seulement si RZ_SIMULATION=1.
@@ -199,34 +204,6 @@ load_config() {
 }
 
 # =============================================================================
-# LECTURE CAPTEUR RÉEL (termux-sensor)
-# =============================================================================
-# Remplit les variables globales x, y, z en µT×100 (entiers, pas de float).
-# Retourne 0 si OK, 1 si capteur indisponible.
-
-read_real_sensor() {
-    local raw
-    if ! raw=$(termux-sensor -s "MagneticField" -n 1 2>/dev/null) || [ -z "$raw" ]; then
-        return 1
-    fi
-
-    # (v2.1, 28/11/2026) Extraction ROBUSTE des valeurs : termux-sensor peut renvoyer
-    # { "<nom du capteur>": { "values": [...] } } (valeurs SOUS le nom du capteur)
-    # et non { "values": [...] }. L'ancienne lecture « .values[0] » échouait alors
-    # en silence, et le script basculait sur la SIMULATION : données inventées
-    # publiées comme réelles. On cherche donc « values » à n'importe quel niveau.
-    local vals
-    vals=$(echo "$raw" | jq -c '[.. | objects | select(has("values")) | .values] | first // empty' 2>/dev/null)
-    [ -z "$vals" ] && return 1
-    x=$(echo "$vals" | jq -r '.[0] * 100 | round' 2>/dev/null)
-    y=$(echo "$vals" | jq -r '.[1] * 100 | round' 2>/dev/null)
-    z=$(echo "$vals" | jq -r '.[2] * 100 | round' 2>/dev/null)
-
-    [ -z "$x" ] || [ -z "$y" ] || [ -z "$z" ] && return 1
-    return 0
-}
-
-# =============================================================================
 # SIMULATION MESURE (fallback développement)
 # =============================================================================
 # Champ magnétique terrestre typique : ~200–600 µT×100
@@ -238,32 +215,94 @@ simulate_measure() {
 }
 
 # =============================================================================
-# ACQUISITION (capteur réel ou simulation)
+# FLUX CONTINU DU CAPTEUR (v2.2, 28/11/2026)
 # =============================================================================
+# Pourquoi : « termux-sensor -n 1 » (une lecture à la demande) renvoie le plus
+# souvent un objet VIDE « {} » (4 fois sur 5 sur le Doro, essai du 28/11) et met
+# plus d'une seconde. On lance donc termux-sensor UNE fois, en continu, dans un
+# processus compagnon (coproc FLUX) ; jq n'en garde que le tableau des valeurs,
+# une ligne par mesure (les objets vides sont écartés). Le manager lit ensuite
+# la mesure la plus récente quand il en a besoin.
+# Nom du capteur : recherche partielle, sans tenir compte des majuscules ;
+# termux-sensor prend le PREMIER capteur dont le nom contient ce texte
+# (liste du Doro : « termux-sensor -l »).
+NOM_CAPTEUR="Magnetometer"
+FLUX_PID=""
+echecs_lecture=0              # lectures ratées consécutives
+SEUIL_ECHECS=3                # au-delà : capteur déclaré muet (une seule fois)
+
+demarrer_flux() {
+    arreter_flux
+    # Délai entre deux mesures (ms) déduit de la fréquence du flux, 50 ms minimum
+    local f="${freqCont:-10}"
+    [ "$f" -gt 0 ] 2>/dev/null || f=10
+    local delai=$(( 1000 / f ))
+    [ "$delai" -lt 50 ] && delai=50
+    coproc FLUX {
+        termux-sensor -s "$NOM_CAPTEUR" -d "$delai" 2>/dev/null \
+            | jq -c --unbuffered '[.. | objects | select(has("values")) | .values] | first // empty' 2>/dev/null
+    }
+    log "Flux capteur démarré : « $NOM_CAPTEUR », une mesure toutes les $delai ms (PID $FLUX_PID)"
+}
+
+arreter_flux() {
+    # On tue le processus compagnon et ses enfants (termux-sensor, jq).
+    # PAS de « termux-sensor -c » : il libérerait AUSSI les capteurs des autres managers.
+    if [ -n "${FLUX_PID:-}" ]; then
+        pkill -P "$FLUX_PID" 2>/dev/null
+        kill "$FLUX_PID" 2>/dev/null
+    fi
+    FLUX_PID=""
+}
+
+# =============================================================================
+# LECTURE CAPTEUR RÉEL (v2.2 : depuis le flux continu)
+# =============================================================================
+# Remplit x, y, z (valeur × 100, arrondie à l'entier : pas de décimale en VPIV).
+# Retourne 0 si une mesure est disponible, 1 sinon (après 2 s d'attente au plus).
+read_real_sensor() {
+    # (Re)démarrage du flux s'il n'existe pas ou s'est arrêté
+    if [ -z "${FLUX_PID:-}" ] || ! kill -0 "$FLUX_PID" 2>/dev/null || [ -z "${FLUX[0]:-}" ]; then
+        demarrer_flux
+    fi
+    [ -n "${FLUX[0]:-}" ] || return 1
+    local ligne="" l
+    # 1. Mesures accumulées depuis la dernière lecture : on garde la plus RÉCENTE
+    #    (« read -t 0 » dit seulement s'il y a quelque chose à lire, sans attendre)
+    while read -r -t 0 <&"${FLUX[0]}" 2>/dev/null; do
+        IFS= read -r l <&"${FLUX[0]}" || break
+        ligne="$l"
+    done
+    # 2. Rien d'accumulé : on attend la prochaine mesure, 2 s au plus
+    if [ -z "$ligne" ]; then
+        IFS= read -r -t 2 ligne <&"${FLUX[0]}" 2>/dev/null || return 1
+    fi
+    # 3. [a,b,c] -> « x y z » en valeurs × 100 arrondies
+    read -r x y z < <(echo "$ligne" | jq -r 'map(. * 100 | round) | "\(.[0]) \(.[1]) \(.[2])"' 2>/dev/null)
+    [ -n "$x" ] && [ -n "$y" ] && [ -n "$z" ] && [ "$z" != "null" ]
+}
 
 acquire_measure() {
-    # (v2.1, 28/11/2026) PLUS DE SIMULATION SILENCIEUSE. Avant : si le capteur réel
-    # était illisible, des valeurs ALÉATOIRES étaient publiées comme réelles
-    # (constaté le 28/11 : valeurs sans rapport avec la rotation du téléphone).
-    # Désormais : capteur illisible -> rien n'est publié, un seul message dans le
-    # journalFalse, et une pause d'1 s (pas de boucle folle).
-    # La simulation reste possible pour le développement : lancer le script avec
-    # RZ_SIMULATION=1 (ex. RZ_SIMULATION=1 bash scripts/sensors/Mg/rz_mg_manager.sh).
-    if read_real_sensor; then
-        if [ "${capteur_illisible:-0}" = "1" ]; then
-            capteur_illisible=0
-            log "Capteur réel de nouveau lisible"
-        fi
-        return 0
-    fi
+    # (v2.1) Plus de simulation silencieuse : capteur muet = rien n'est publié.
+    #        Simulation possible pour le développement : RZ_SIMULATION=1.
+    # (v2.2) Tolérance : une lecture ratée isolée n'est plus signalée ; le
+    #        capteur n'est déclaré muet qu'après $SEUIL_ECHECS échecs DE SUITE
+    #        (fin des alternances ERROR / OK du 28/11).
     if [ "${RZ_SIMULATION:-0}" = "1" ]; then
         simulate_measure
         return 0
     fi
-    if [ "${capteur_illisible:-0}" != "1" ]; then
-        capteur_illisible=1
-        log "ERREUR : capteur réel illisible (termux-sensor) -- AUCUNE donnée publiée. Pour simuler : RZ_SIMULATION=1"
-        send_vpiv "\$I:COM:warn:SE:\"Mag : capteur illisible, aucune donnée\"#"
+    if read_real_sensor; then
+        if [ "$echecs_lecture" -ge "$SEUIL_ECHECS" ]; then
+            log "Capteur réel de nouveau lisible"
+        fi
+        echecs_lecture=0
+        return 0
+    fi
+    echecs_lecture=$((echecs_lecture + 1))
+    if [ "$echecs_lecture" -eq "$SEUIL_ECHECS" ]; then
+        log "ERREUR : aucune mesure du capteur « $NOM_CAPTEUR » depuis $SEUIL_ECHECS essais -- rien n'est publié. Pour simuler : RZ_SIMULATION=1"
+        send_vpiv "\$I:COM:warn:SE:\"Mag : capteur muet, aucune donnée\"#"
     fi
     sleep 1
     return 1
@@ -446,8 +485,12 @@ mode_dataMgMoy() {
 # =============================================================================
 
 main() {
+    # (v2.2) À la sortie (mode OFF, relance par rz_state-manager.sh, Ctrl+C), on arrête
+    # le flux du capteur (termux-sensor + jq) pour ne pas laisser de processus orphelin.
+    trap 'arreter_flux' EXIT
+    trap 'exit 0' TERM INT
     log "=========================================="
-    log "Démarrage rz_mg_manager.sh  v2.0"
+    log "Démarrage rz_mg_manager.sh  v2.2"
     log "=========================================="
 
     # Vérification dépendances

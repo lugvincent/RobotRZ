@@ -86,7 +86,13 @@
 #                               fallback polling 300ms si absent
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.8  (29/11/2026 -- Claude : PRÉSENCE DE SE (lot « Présence et
+# VERSION : 2.9  (29/11/2026 -- Claude : catégorie E réservée aux URGENCES (règle R0_DetectUrgence de SP : toute
+#           trame E = urgence). Constaté le 29/11 : un simple « statusGyro = OFF »
+#           mettait le robot en urgence. Décision de Vincent : corriger à la source,
+#           les informations non urgentes partent en catégorie I.
+#           Trame reçue invalide : $I:COM:error (Table A : COM.error est en I) au
+#           lieu de $E:COM:error.)
+# VERSION PRÉCÉDENTE : 2.8  (29/11/2026 -- Claude : PRÉSENCE DE SE (lot « Présence et
 #           synchronisation »). La connexion permanente de publication vers SP
 #           (mosquitto_pub -l) confie au broker un TESTAMENT (« Last Will and
 #           Testament ») : si SE disparaît sans prévenir (téléphone éteint, Termux
@@ -579,7 +585,7 @@ lecteur_fifo_vers_mqtt() {
 
 main() {
     log "=========================================="
-    log "Démarrage rz_vpiv_parser.sh  v2.8"
+    log "Démarrage rz_vpiv_parser.sh  v2.9"
     log "=========================================="
 
     # Vérification dépendances
@@ -627,7 +633,7 @@ main() {
                 mosquitto_pub -h "$MQTT_BROKER" -p 1883 \
                     -u "$MQTT_USER" -P "$MQTT_PASS" \
                     -t "SE/statut" \
-                    -m "\$E:COM:error:SE:Trame_Invalide#" \
+                    -m "\$I:COM:error:SE:Trame_Invalide#" \
                     -q 0 >/dev/null 2>&1
             fi
         done

@@ -18,9 +18,11 @@
 # 3. Selon le mode actif, publie les données via la FIFO fifo_termux_in :
 #       - DATACont : flux brut à freqCont Hz  → $F:Gyro:dataContGyro:*:[x,y,z]#
 #       - DATAMoy  : flux moyenne à freqMoy Hz → $F:Gyro:dataMoyGyro:*:[x,y,z]#
-#       - ALERTE   : surveille les seuils      → $E:Gyro:statusGyro:*:ALERTE#
+#       - ALERTE   : surveille les seuils      → $E:Gyro:statusGyro:*:ALERTE#  (URGENCE)
 #       - OFF      : aucun flux, signale OFF
-# 4. Envoie statusGyro (EVT) uniquement en cas de changement d'état ou d'alerte.
+# 4. Envoie statusGyro uniquement en cas de changement d'état. (v2.4) Catégorie I
+#    (information) pour OFF, OK et ERROR ; catégorie E (urgence) SEULEMENT pour
+#    ALERTE (inclinaison dépassée : sécurité anti-chute). Voir update_status().
 #
 # FLUX DE DONNÉES
 # ---------------
@@ -74,7 +76,12 @@
 #   - fifo_termux_in: pipe nommée créée par fifo_manager.sh (obligatoire)
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.3  (28/11/2026 nuit - correctif Claude) : le manager ne lance plus
+# VERSION : 2.4  (29/11/2026 - Claude) : catégorie E réservée aux URGENCES (règle R0_DetectUrgence de SP : toute
+#           trame E = urgence). Constaté le 29/11 : un simple « statusGyro = OFF »
+#           mettait le robot en urgence. Décision de Vincent : corriger à la source,
+#           les informations non urgentes partent en catégorie I.
+#           statusGyro : $I pour OFF/OK/ERROR, $E pour ALERTE uniquement.
+# VERSION PRÉCÉDENTE : 2.3  (28/11/2026 nuit - correctif Claude) : le manager ne lance plus
 #   termux-sensor ; il lit la dernière mesure dans fifo/capteurs/gyro.json, tenu
 #   par rz_capteurs_flux.sh, SEUL lecteur des capteurs du téléphone (les sessions
 #   termux-sensor orphelines de la v2.2 finissaient par bloquer les capteurs).
@@ -188,7 +195,7 @@ load_config() {
         log "WARN : gyro_runtime.json absent, fallback sur courant_init.json"
     else
         log "ERREUR CRITIQUE : Aucun fichier de config trouvé. Arrêt."
-        send_vpiv "\$E:Gyro:statusGyro:*:ERROR#"
+        send_vpiv "\$I:Gyro:statusGyro:*:ERROR#"      # (v2.4) I : panne, pas urgence
         exit 1
     fi
 
@@ -234,14 +241,20 @@ load_config() {
 # GESTION DU STATUS GYRO
 # =============================================================================
 # Envoie statusGyro UNIQUEMENT si l'état change (évite le flood MQTT).
-# Table A : $E:Gyro:statusGyro:*:OFF|OK|ALERTE|ERROR#
+# Table A (classeur 1.4) : $I:Gyro:statusGyro:*:OFF|OK|ERROR#   (information)
+#                          $E:Gyro:statusGyro:*:ALERTE#         (URGENCE, sécurité anti-chute)
 
 update_status() {
     local new_status="$1"
 
     if [ "$new_status" != "$statusGyro" ]; then
         statusGyro="$new_status"
-        send_vpiv "\$E:Gyro:statusGyro:*:${statusGyro}#"
+        # (v2.4) Seule ALERTE est une urgence pour SP (catégorie E) ; le reste est une information.
+        if [ "$statusGyro" = "ALERTE" ]; then
+            send_vpiv "\$E:Gyro:statusGyro:*:${statusGyro}#"
+        else
+            send_vpiv "\$I:Gyro:statusGyro:*:${statusGyro}#"
+        fi
         log "statusGyro → $statusGyro"
     fi
 }
@@ -445,7 +458,7 @@ mode_alerte() {
 
 main() {
     log "=========================================="
-    log "Démarrage rz_gyro_manager.sh  v2.3"
+    log "Démarrage rz_gyro_manager.sh  v2.4"
     log "=========================================="
 
     # Vérification des dépendances

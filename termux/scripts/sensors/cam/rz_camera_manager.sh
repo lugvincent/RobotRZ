@@ -51,7 +51,7 @@
 #
 # GESTION ERREURS (Table A)
 # -------------------------
-# Sur erreur : envoi $E:CamSE:(error):<side>:<CODE>#
+# Sur erreur : envoi $I:CamSE:error:<side>:<CODE>#  (v3.2 : catégorie I, information)
 #              + passage mode:error via send_mode_error()
 # Selon CfgS.typePtge dans global.json :
 #   typePtge 0 (Ecran) ou 2 (Joystick) → attente urgDelay s → URG_SENSOR_FAIL
@@ -72,9 +72,9 @@
 #   $I:CamSE:modeCam:<side>:error#        Mode erreur positionné
 #   $I:CamSE:paraCam:<side>:{...}#        ACK paramètres appliqués
 #   $I:CamSE:StreamURL:<side>:<url>#      URL stream ou snapshot
-#   $E:CamSE:error:<side>:<CODE>#         Événement erreur
+#   $I:CamSE:error:<side>:<CODE>#         Événement erreur (v3.2 : I, pas urgence)
 #   $I:COM:error:SE:"CamSE <side> : ..."# Erreur non critique
-#   $E:Urg:source:SE:URG_SENSOR_FAIL#     Urgence (typePtge 0 ou 2)
+#   $E:Urg:source:SE:URG_SENSOR_FAIL#     Urgence (typePtge 0 ou 2) -- SEULE trame E de ce script
 #   $I:LockSE:camera:SE:<owner|libre>#    État verrou caméra (V3.1)
 #
 # CODES ERREUR
@@ -117,7 +117,13 @@
 #   fifo_termux_in      : créé par fifo_manager.sh
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 3.1  (verrou ressource caméra partagée + fix status.active pour TorchSE)
+# VERSION : 3.2  (29/11/2026 - Claude) : catégorie E réservée aux URGENCES (règle R0_DetectUrgence de SP : toute
+#           trame E = urgence). Constaté le 29/11 : un simple « statusGyro = OFF »
+#           mettait le robot en urgence. Décision de Vincent : corriger à la source,
+#           les informations non urgentes partent en catégorie I.
+#           CamSE.error passe en $I ; l'urgence réelle reste $E:Urg:source:SE:URG_SENSOR_FAIL#.
+# DATE    : 2026-11-29
+# VERSION PRÉCÉDENTE : 3.1  (verrou ressource caméra partagée + fix status.active pour TorchSE)
 # DATE    : 2026-06-22
 # =============================================================================
 
@@ -237,8 +243,8 @@ handle_error() {
 
     log_cam "ERREUR [$side] : $code"
 
-    # Événement erreur caméra → SP
-    send_vpiv "\$E:CamSE:error:${side}:${code}#"
+    # Événement erreur caméra → SP (v3.2 : catégorie I ; l'urgence éventuelle suit plus bas)
+    send_vpiv "\$I:CamSE:error:${side}:${code}#"
 
     # Passage modeCam:error dans cam_config.json
     send_mode_state "$side" "error"
@@ -274,7 +280,7 @@ handle_locked() {
 
     log_cam "REFUS [$side] : caméra déjà utilisée par '$owner' — $code"
 
-    send_vpiv "\$E:CamSE:error:${side}:${code}#"
+    send_vpiv "\$I:CamSE:error:${side}:${code}#"      # (v3.2) I : refus, pas urgence
     send_mode_state "$side" "error"
     send_vpiv "\$I:COM:error:SE:\"Caméra indisponible : ${owner} l'utilise déjà\"#"
 }

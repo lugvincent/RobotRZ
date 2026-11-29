@@ -3,12 +3,12 @@
     "nom": "catalogueRZ",
     "role": "Version opérationnelle de la Table A, en lecture seule, pour Node-RED (page Diag, flows de gestion). Ne pas modifier à la main : régénérer avec outils/catalogue/genere_catalogue.py.",
     "sourceTableA": "TableA_VPIV_EX_corrige.csv",
-    "empreinteTableA": "f5f2d0be7b24c840",
-    "genereLe": "2026-11-28T13:19:51",
+    "empreinteTableA": "0c91adce0029d902",
+    "genereLe": "2026-11-29T14:34:56",
     "generateur": "genere_catalogue.py v1.0",
     "nbVariables": 24,
-    "nbProprietes": 159,
-    "nbLignes": 253,
+    "nbProprietes": 160,
+    "nbLignes": 255,
     "conventions": {
       "min_max": "Exprimés en valeur de TRAME (brute), comme FORMAT_VALUE. Valeur réelle = brute / facteur.",
       "facteur": "Issu de CODAGE « unité × N » : la trame porte réel × N. facteur 1 = pas de transformation.",
@@ -16,28 +16,28 @@
       "ligneTableA": "Numéro de ligne dans le tableur (1 = en-tête), pas le numéro de ligne physique du CSV."
     },
     "avertissements": [
-      "ligne 162 Odom.act : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 163 Odom.act : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 164 Odom.compass : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 165 Odom.compass : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 166 Odom.freq : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 167 Odom.freq : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 168 Odom.freqPos : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 169 Odom.freqPos : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 170 Odom.freqVel : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 171 Odom.freqVel : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 172 Odom.gyro : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 173 Odom.gyro : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 174 Odom.mode : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 175 Odom.mode : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 176 Odom.paraOdom : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 177 Odom.paraOdom : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 178 Odom.pos : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 179 Odom.read : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 180 Odom.report : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 181 Odom.reset : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 182 Odom.reset : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
-      "ligne 183 Odom.vel : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible"
+      "ligne 164 Odom.act : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 165 Odom.act : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 166 Odom.compass : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 167 Odom.compass : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 168 Odom.freq : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 169 Odom.freq : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 170 Odom.freqPos : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 171 Odom.freqPos : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 172 Odom.freqVel : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 173 Odom.freqVel : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 174 Odom.gyro : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 175 Odom.gyro : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 176 Odom.mode : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 177 Odom.mode : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 178 Odom.paraOdom : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 179 Odom.paraOdom : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 180 Odom.pos : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 181 Odom.read : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 182 Odom.report : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 183 Odom.reset : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 184 Odom.reset : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible",
+      "ligne 185 Odom.vel : INTERFACE « VPIV+MQTT » non décrite (§4.13) — non visible"
     ]
   },
   "variables": {
@@ -525,7 +525,7 @@
             {
               "ligneTableA": 17,
               "source": "S",
-              "cat": "E",
+              "cat": "I",
               "direction": "SE→SP",
               "instance": "rear|front",
               "type": "enum",
@@ -535,8 +535,8 @@
               "nature": "Event",
               "interface": "oui",
               "complexe": null,
-              "exemple": "$E:CamSE:error:rear:CAM_START_FAIL#",
-              "notes": "Événement erreur caméra non récupérable.CAM_START_FAIL = IP Webcam ne répond pas sur 8080 après démarrage.CAM_IP_FAIL = IP wlan0 non lisible.CAM_CONFIG_FAIL = cam_config.json absent ou illisible.Si typePtge=0 ou 2 : déclenche URG_SENSOR_FAIL après urgDelay secondes.⚠️ Ancienne notation (error) remplacée par error + NATURE=Event.",
+              "exemple": "$I:CamSE:error:rear:CAM_START_FAIL#",
+              "notes": "29/11/2026 (classeur 1.4) : CAT E -> I. La catégorie E est réservée aux URGENCES (règle R0 de SP : toute trame E déclenche une urgence). L'urgence réelle, si besoin, est envoyée à part : $E:Urg:source:SE:URG_SENSOR_FAIL# (rz_camera_manager.sh 3.2).Événement erreur caméra non récupérable.CAM_START_FAIL = IP Webcam ne répond pas sur 8080 après démarrage.CAM_IP_FAIL = IP wlan0 non lisible.CAM_CONFIG_FAIL = cam_config.json absent ou illisible.Si typePtge=0 ou 2 : déclenche URG_SENSOR_FAIL après urgDelay secondes.⚠️ Ancienne notation (error) remplacée par error + NATURE=Event.",
               "min": null,
               "max": null,
               "choix": [
@@ -1480,11 +1480,50 @@
             }
           ]
         },
-        "warn": {
+        "presence": {
           "visible": false,
           "lignes": [
             {
               "ligneTableA": 44,
+              "source": "S",
+              "cat": "I",
+              "direction": "SE→SP",
+              "instance": "SE",
+              "type": "enum",
+              "format": "EN_LIGNE|ARRET|PERDU",
+              "codage": null,
+              "cycle": "Dyn",
+              "nature": "Etat",
+              "interface": null,
+              "complexe": null,
+              "exemple": "$I:COM:presence:SE:EN_LIGNE#",
+              "notes": "Présence de SE. Sujet MQTT SE/presence (PAS SE/statut), message conservé (retain), QoS 1.EN_LIGNE : fin de rz_start.sh (1.6+), ou retour réseau -> SP renvoie sa configuration (nœud « Présence SE », Gtion_Init).ARRET : rz_start.sh --stop (arrêt volontaire, pas une erreur).PERDU : publié par le BROKER (testament confié par rz_vpiv_parser.sh 2.8), 15 s au plus après une disparition de SE -> ERREUR « liaison SE ».Mémoire SP : global RZ_COM.presence (instance SE et _last).",
+              "min": null,
+              "max": null,
+              "choix": [
+                {
+                  "valeur": "EN_LIGNE",
+                  "libelle": "EN_LIGNE"
+                },
+                {
+                  "valeur": "ARRET",
+                  "libelle": "ARRET"
+                },
+                {
+                  "valeur": "PERDU",
+                  "libelle": "PERDU"
+                }
+              ],
+              "unite": null,
+              "facteur": null
+            }
+          ]
+        },
+        "warn": {
+          "visible": false,
+          "lignes": [
+            {
+              "ligneTableA": 45,
               "source": "E",
               "cat": "I",
               "direction": "SE→SP",
@@ -1514,7 +1553,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 45,
+              "ligneTableA": 46,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -1544,7 +1583,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 46,
+              "ligneTableA": 47,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -1579,7 +1618,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 47,
+              "ligneTableA": 48,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -1605,7 +1644,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 48,
+              "ligneTableA": 49,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -1631,7 +1670,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 49,
+              "ligneTableA": 50,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -1657,7 +1696,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 50,
+              "ligneTableA": 51,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -1683,7 +1722,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 51,
+              "ligneTableA": 52,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -1721,7 +1760,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 52,
+              "ligneTableA": 53,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -1752,7 +1791,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 53,
+              "ligneTableA": 54,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -1778,7 +1817,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 54,
+              "ligneTableA": 55,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -1808,7 +1847,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 55,
+              "ligneTableA": 56,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -1838,7 +1877,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 56,
+              "ligneTableA": 57,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -1873,7 +1912,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 57,
+              "ligneTableA": 58,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -1899,7 +1938,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 58,
+              "ligneTableA": 59,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -1925,7 +1964,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 59,
+              "ligneTableA": 60,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -1951,7 +1990,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 60,
+              "ligneTableA": 61,
               "source": "A",
               "cat": "F",
               "direction": "A→SP",
@@ -1977,7 +2016,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 61,
+              "ligneTableA": 62,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2003,7 +2042,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 62,
+              "ligneTableA": 63,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -2029,7 +2068,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 63,
+              "ligneTableA": 64,
               "source": "A",
               "cat": "F",
               "direction": "A→SP",
@@ -2055,7 +2094,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 64,
+              "ligneTableA": 65,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -2090,7 +2129,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 65,
+              "ligneTableA": 66,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2125,7 +2164,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 66,
+              "ligneTableA": 67,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2151,7 +2190,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 67,
+              "ligneTableA": 68,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -2182,7 +2221,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 68,
+              "ligneTableA": 69,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2208,7 +2247,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 69,
+              "ligneTableA": 70,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -2238,7 +2277,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 70,
+              "ligneTableA": 71,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -2259,7 +2298,7 @@
               "facteur": 10
             },
             {
-              "ligneTableA": 71,
+              "ligneTableA": 72,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -2285,7 +2324,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 72,
+              "ligneTableA": 73,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -2311,7 +2350,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 73,
+              "ligneTableA": 74,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -2337,7 +2376,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 74,
+              "ligneTableA": 75,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -2375,7 +2414,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 75,
+              "ligneTableA": 76,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -2418,7 +2457,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 76,
+              "ligneTableA": 77,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -2439,7 +2478,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 77,
+              "ligneTableA": 78,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -2465,20 +2504,20 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 78,
+              "ligneTableA": 79,
               "source": "S",
-              "cat": "E",
+              "cat": "I",
               "direction": "SE→SP",
               "instance": "*",
               "type": "enum",
-              "format": "OFF|OK|ALERTE|ERROR",
+              "format": "OFF|OK|ERROR",
               "codage": null,
               "cycle": "Dyn",
               "nature": "Etat",
               "interface": "oui",
               "complexe": null,
-              "exemple": "$E:Gyro:statusGyro:*:ALERTE#",
-              "notes": "Publié UNIQUEMENT si changement d'état ou dépassement seuilAlerte.ALERTE = axe x ou y dépasse seuilAlerte → risque chute détecté.ERROR = capteur inaccessible (termux-sensor absent ou erreur critique).",
+              "exemple": "$I:Gyro:statusGyro:*:OK#",
+              "notes": "29/11/2026 (classeur 1.4) : OFF, OK et ERROR passent en CAT I (information) ; seule ALERTE reste en E (ligne suivante). Sinon un simple arrêt du Gyro (OFF) déclenchait une urgence SP (rz_gyro_manager.sh 2.4).Publié UNIQUEMENT si changement d'état ou dépassement seuilAlerte.ALERTE = axe x ou y dépasse seuilAlerte → risque chute détecté.ERROR = capteur inaccessible (termux-sensor absent ou erreur critique).",
               "min": null,
               "max": null,
               "choix": [
@@ -2491,12 +2530,34 @@
                   "libelle": "OK"
                 },
                 {
-                  "valeur": "ALERTE",
-                  "libelle": "ALERTE"
-                },
-                {
                   "valeur": "ERROR",
                   "libelle": "ERROR"
+                }
+              ],
+              "unite": null,
+              "facteur": null
+            },
+            {
+              "ligneTableA": 80,
+              "source": "S",
+              "cat": "E",
+              "direction": "SE→SP",
+              "instance": "*",
+              "type": "enum",
+              "format": "ALERTE",
+              "codage": null,
+              "cycle": "Dyn",
+              "nature": "Etat",
+              "interface": "oui",
+              "complexe": null,
+              "exemple": "$E:Gyro:statusGyro:*:ALERTE#",
+              "notes": "URGENCE : inclinaison au-delà de seuilAlerte (axe x ou y) -> risque de chute, sécurité anti-chute (mode ALERTE de rz_gyro_manager.sh). Seule valeur de statusGyro en CAT E depuis le 29/11/2026 (classeur 1.4).",
+              "min": null,
+              "max": null,
+              "choix": [
+                {
+                  "valeur": "ALERTE",
+                  "libelle": "ALERTE"
                 }
               ],
               "unite": null,
@@ -2512,7 +2573,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 79,
+              "ligneTableA": 81,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2542,7 +2603,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 80,
+              "ligneTableA": 82,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -2577,7 +2638,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 81,
+              "ligneTableA": 83,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2612,7 +2673,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 82,
+              "ligneTableA": 84,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2633,7 +2694,7 @@
               "facteur": 1
             },
             {
-              "ligneTableA": 83,
+              "ligneTableA": 85,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -2659,7 +2720,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 84,
+              "ligneTableA": 86,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2693,7 +2754,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 85,
+              "ligneTableA": 87,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -2706,7 +2767,7 @@
               "interface": "oui",
               "complexe": null,
               "exemple": "$V:IRmvt:mode:*:monitor#",
-              "notes": "le mode IDLE (inactif) il induit sur A :  cfg_mvtir_active = false et cfg_mvtir_freq_ms = 0 . le mode monitor  a une frequence plus faible mais ce déclenche avec un thd plus faible  et surveillance à une plus grande fréquence de mesure.",
+              "notes": "le mode IDLE (inactif) il induit sur A : cfg_mvtir_active = false et cfg_mvtir_freq_ms = 0 . le mode monitor a une frequence plus faible mais ce déclenche avec un thd plus faible et surveillance à une plus grande fréquence de mesure.",
               "min": null,
               "max": null,
               "choix": [
@@ -2732,7 +2793,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 86,
+              "ligneTableA": 88,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2758,7 +2819,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 87,
+              "ligneTableA": 89,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -2789,7 +2850,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 88,
+              "ligneTableA": 90,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2810,7 +2871,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 89,
+              "ligneTableA": 91,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -2836,7 +2897,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 90,
+              "ligneTableA": 92,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2866,7 +2927,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 91,
+              "ligneTableA": 93,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2896,7 +2957,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 92,
+              "ligneTableA": 94,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -2931,7 +2992,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 93,
+              "ligneTableA": 95,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -2957,7 +3018,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 94,
+              "ligneTableA": 96,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -2988,7 +3049,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 95,
+              "ligneTableA": 97,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3009,7 +3070,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 96,
+              "ligneTableA": 98,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -3035,7 +3096,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 97,
+              "ligneTableA": 99,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3061,7 +3122,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 98,
+              "ligneTableA": 100,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -3092,7 +3153,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 99,
+              "ligneTableA": 101,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3113,7 +3174,7 @@
               "facteur": 1
             },
             {
-              "ligneTableA": 100,
+              "ligneTableA": 102,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -3139,7 +3200,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 101,
+              "ligneTableA": 103,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3169,7 +3230,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 102,
+              "ligneTableA": 104,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -3204,7 +3265,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 103,
+              "ligneTableA": 105,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3225,7 +3286,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 104,
+              "ligneTableA": 106,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -3251,7 +3312,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 105,
+              "ligneTableA": 107,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3281,7 +3342,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 106,
+              "ligneTableA": 108,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3311,7 +3372,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 107,
+              "ligneTableA": 109,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -3346,7 +3407,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 108,
+              "ligneTableA": 110,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3367,7 +3428,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 109,
+              "ligneTableA": 111,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -3393,7 +3454,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 110,
+              "ligneTableA": 112,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3423,7 +3484,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 111,
+              "ligneTableA": 113,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -3458,7 +3519,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 112,
+              "ligneTableA": 114,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3484,7 +3545,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 113,
+              "ligneTableA": 115,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -3515,7 +3576,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 114,
+              "ligneTableA": 116,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3536,7 +3597,7 @@
               "facteur": 1
             },
             {
-              "ligneTableA": 115,
+              "ligneTableA": 117,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -3562,7 +3623,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 116,
+              "ligneTableA": 118,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3583,7 +3644,7 @@
               "facteur": 1
             },
             {
-              "ligneTableA": 117,
+              "ligneTableA": 119,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -3613,7 +3674,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 118,
+              "ligneTableA": 120,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -3639,7 +3700,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 119,
+              "ligneTableA": 121,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -3665,7 +3726,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 120,
+              "ligneTableA": 122,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -3691,7 +3752,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 121,
+              "ligneTableA": 123,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -3717,7 +3778,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 122,
+              "ligneTableA": 124,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -3743,7 +3804,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 123,
+              "ligneTableA": 125,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -3789,7 +3850,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 124,
+              "ligneTableA": 126,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -3840,7 +3901,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 125,
+              "ligneTableA": 127,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -3861,7 +3922,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 126,
+              "ligneTableA": 128,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -3891,7 +3952,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 127,
+              "ligneTableA": 129,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3917,7 +3978,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 128,
+              "ligneTableA": 130,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3943,7 +4004,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 129,
+              "ligneTableA": 131,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -3969,7 +4030,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 130,
+              "ligneTableA": 132,
               "source": "A",
               "cat": "F",
               "direction": "A→SP",
@@ -3995,7 +4056,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 131,
+              "ligneTableA": 133,
               "source": "A",
               "cat": "F",
               "direction": "A→SP",
@@ -4021,7 +4082,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 132,
+              "ligneTableA": 134,
               "source": "A",
               "cat": "F",
               "direction": "A→SP",
@@ -4047,7 +4108,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 133,
+              "ligneTableA": 135,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4085,7 +4146,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 134,
+              "ligneTableA": 136,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -4128,7 +4189,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 135,
+              "ligneTableA": 137,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4162,7 +4223,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 136,
+              "ligneTableA": 138,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -4201,7 +4262,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 137,
+              "ligneTableA": 139,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4227,7 +4288,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 138,
+              "ligneTableA": 140,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -4253,7 +4314,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 139,
+              "ligneTableA": 141,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4279,7 +4340,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 140,
+              "ligneTableA": 142,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -4309,9 +4370,9 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 141,
+              "ligneTableA": 143,
               "source": "S",
-              "cat": "E",
+              "cat": "I",
               "direction": "SE→SP",
               "instance": "*",
               "type": "enum",
@@ -4321,8 +4382,8 @@
               "nature": "Etat",
               "interface": null,
               "complexe": null,
-              "exemple": "$E:MicroSE:alerte:*:fort#",
-              "notes": "Envoyé à chaque CHANGEMENT de niveau d'intensité (montée ET retour silence).Seuil franchi seulement si maintenu >= holdTime ms (anti-faux positifs).⚠️ Le code émet encore la notation alerte — à normaliser en alerte + NATURE=Event.",
+              "exemple": "$I:MicroSE:alerte:*:fort#",
+              "notes": "29/11/2026 (classeur 1.4) : CAT E -> I. La catégorie E est réservée aux URGENCES (règle R0 de SP : toute trame E déclenche une urgence). Un niveau sonore n'est pas une urgence (rz_microSe_manager.sh 2.2).Envoyé à chaque CHANGEMENT de niveau d'intensité (montée ET retour silence).Seuil franchi seulement si maintenu >= holdTime ms (anti-faux positifs).⚠️ Le code émet encore la notation alerte — à normaliser en alerte + NATURE=Event.",
               "min": null,
               "max": null,
               "choix": [
@@ -4352,7 +4413,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 142,
+              "ligneTableA": 144,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -4378,7 +4439,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 143,
+              "ligneTableA": 145,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -4404,7 +4465,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 144,
+              "ligneTableA": 146,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -4446,7 +4507,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 145,
+              "ligneTableA": 147,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -4493,7 +4554,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 146,
+              "ligneTableA": 148,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -4514,7 +4575,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 147,
+              "ligneTableA": 149,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -4544,7 +4605,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 148,
+              "ligneTableA": 150,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4574,7 +4635,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 149,
+              "ligneTableA": 151,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -4609,7 +4670,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 150,
+              "ligneTableA": 152,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -4635,7 +4696,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 151,
+              "ligneTableA": 153,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4656,7 +4717,7 @@
               "facteur": 1000
             },
             {
-              "ligneTableA": 152,
+              "ligneTableA": 154,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -4682,7 +4743,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 153,
+              "ligneTableA": 155,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4712,7 +4773,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 154,
+              "ligneTableA": 156,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -4747,7 +4808,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 155,
+              "ligneTableA": 157,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -4778,7 +4839,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 156,
+              "ligneTableA": 158,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4799,7 +4860,7 @@
               "facteur": 1000
             },
             {
-              "ligneTableA": 157,
+              "ligneTableA": 159,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -4825,7 +4886,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 158,
+              "ligneTableA": 160,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4851,7 +4912,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 159,
+              "ligneTableA": 161,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4877,7 +4938,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 160,
+              "ligneTableA": 162,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -4908,7 +4969,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 161,
+              "ligneTableA": 163,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4938,7 +4999,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 162,
+              "ligneTableA": 164,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -4968,7 +5029,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 163,
+              "ligneTableA": 165,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5003,7 +5064,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 164,
+              "ligneTableA": 166,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5029,7 +5090,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 165,
+              "ligneTableA": 167,
               "source": "S",
               "cat": "V",
               "direction": "SP→A",
@@ -5055,7 +5116,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 166,
+              "ligneTableA": 168,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5076,7 +5137,7 @@
               "facteur": 1
             },
             {
-              "ligneTableA": 167,
+              "ligneTableA": 169,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5102,7 +5163,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 168,
+              "ligneTableA": 170,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5123,7 +5184,7 @@
               "facteur": 1
             },
             {
-              "ligneTableA": 169,
+              "ligneTableA": 171,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5149,7 +5210,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 170,
+              "ligneTableA": 172,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5170,7 +5231,7 @@
               "facteur": 1
             },
             {
-              "ligneTableA": 171,
+              "ligneTableA": 173,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5196,7 +5257,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 172,
+              "ligneTableA": 174,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5222,7 +5283,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 173,
+              "ligneTableA": 175,
               "source": "S",
               "cat": "V",
               "direction": "SP→A",
@@ -5248,7 +5309,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 174,
+              "ligneTableA": 176,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5282,7 +5343,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 175,
+              "ligneTableA": 177,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5321,7 +5382,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 176,
+              "ligneTableA": 178,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5342,7 +5403,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 177,
+              "ligneTableA": 179,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5368,7 +5429,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 178,
+              "ligneTableA": 180,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5394,7 +5455,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 179,
+              "ligneTableA": 181,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5433,7 +5494,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 180,
+              "ligneTableA": 182,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5459,7 +5520,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 181,
+              "ligneTableA": 183,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5485,7 +5546,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 182,
+              "ligneTableA": 184,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5520,7 +5581,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 183,
+              "ligneTableA": 185,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5550,7 +5611,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 184,
+              "ligneTableA": 186,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5580,7 +5641,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 185,
+              "ligneTableA": 187,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5615,7 +5676,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 186,
+              "ligneTableA": 188,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5646,7 +5707,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 187,
+              "ligneTableA": 189,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5680,7 +5741,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 188,
+              "ligneTableA": 190,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5719,7 +5780,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 189,
+              "ligneTableA": 191,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5740,7 +5801,7 @@
               "facteur": 1000
             },
             {
-              "ligneTableA": 190,
+              "ligneTableA": 192,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5766,7 +5827,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 191,
+              "ligneTableA": 193,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5787,7 +5848,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 192,
+              "ligneTableA": 194,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5818,7 +5879,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 193,
+              "ligneTableA": 195,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5839,7 +5900,7 @@
               "facteur": 1
             },
             {
-              "ligneTableA": 194,
+              "ligneTableA": 196,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5869,7 +5930,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 195,
+              "ligneTableA": 197,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5899,7 +5960,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 196,
+              "ligneTableA": 198,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5934,7 +5995,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 197,
+              "ligneTableA": 199,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -5955,7 +6016,7 @@
               "facteur": 1
             },
             {
-              "ligneTableA": 198,
+              "ligneTableA": 200,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -5981,7 +6042,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 199,
+              "ligneTableA": 201,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -6012,7 +6073,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 200,
+              "ligneTableA": 202,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -6033,7 +6094,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 201,
+              "ligneTableA": 203,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -6063,7 +6124,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 202,
+              "ligneTableA": 204,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -6106,7 +6167,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 203,
+              "ligneTableA": 205,
               "source": "S",
               "cat": "A",
               "direction": "SE→SP",
@@ -6132,13 +6193,13 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 204,
+              "ligneTableA": 206,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
               "instance": "*",
               "type": "enum",
-              "format": "OFF  (KWS|OFF — KWS réservé, voir NOTES)",
+              "format": "OFF (KWS|OFF — KWS réservé, voir NOTES)",
               "codage": null,
               "cycle": "Ini",
               "nature": "Config",
@@ -6153,13 +6214,13 @@
               "facteur": null
             },
             {
-              "ligneTableA": 205,
+              "ligneTableA": 207,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
               "instance": "*",
               "type": "enum",
-              "format": "OFF  (KWS|OFF — KWS réservé, voir NOTES)",
+              "format": "OFF (KWS|OFF — KWS réservé, voir NOTES)",
               "codage": null,
               "cycle": "Ini",
               "nature": "ACK",
@@ -6179,7 +6240,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 206,
+              "ligneTableA": 208,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -6205,7 +6266,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 207,
+              "ligneTableA": 209,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -6244,7 +6305,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 208,
+              "ligneTableA": 210,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -6270,7 +6331,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 209,
+              "ligneTableA": 211,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -6296,7 +6357,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 210,
+              "ligneTableA": 212,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -6322,7 +6383,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 211,
+              "ligneTableA": 213,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -6348,7 +6409,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 212,
+              "ligneTableA": 214,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -6374,7 +6435,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 213,
+              "ligneTableA": 215,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -6400,7 +6461,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 214,
+              "ligneTableA": 216,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -6426,7 +6487,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 215,
+              "ligneTableA": 217,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -6452,7 +6513,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 216,
+              "ligneTableA": 218,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -6478,7 +6539,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 217,
+              "ligneTableA": 219,
               "source": "S",
               "cat": "F",
               "direction": "SE→SP",
@@ -6504,7 +6565,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 218,
+              "ligneTableA": 220,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -6542,7 +6603,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 219,
+              "ligneTableA": 221,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -6585,7 +6646,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 220,
+              "ligneTableA": 222,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -6606,7 +6667,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 221,
+              "ligneTableA": 223,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -6632,7 +6693,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 222,
+              "ligneTableA": 224,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -6662,7 +6723,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 223,
+              "ligneTableA": 225,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -6692,7 +6753,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 224,
+              "ligneTableA": 226,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -6731,7 +6792,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 225,
+              "ligneTableA": 227,
               "source": "P",
               "cat": "V",
               "direction": "SP→SE",
@@ -6761,7 +6822,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 226,
+              "ligneTableA": 228,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -6792,7 +6853,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 227,
+              "ligneTableA": 229,
               "source": "A",
               "cat": "E",
               "direction": "A→SP",
@@ -6818,7 +6879,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 228,
+              "ligneTableA": 230,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -6849,7 +6910,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 229,
+              "ligneTableA": 231,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -6884,7 +6945,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 230,
+              "ligneTableA": 232,
               "source": "A",
               "cat": "E",
               "direction": "A→SP",
@@ -6905,7 +6966,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 231,
+              "ligneTableA": 233,
               "source": "E",
               "cat": "E",
               "direction": "SE→SP",
@@ -6931,7 +6992,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 232,
+              "ligneTableA": 234,
               "source": "S",
               "cat": "I",
               "direction": "SE→SP",
@@ -6970,7 +7031,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 233,
+              "ligneTableA": 235,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -7000,7 +7061,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 234,
+              "ligneTableA": 236,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -7035,7 +7096,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 235,
+              "ligneTableA": 237,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -7061,7 +7122,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 236,
+              "ligneTableA": 238,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -7087,7 +7148,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 237,
+              "ligneTableA": 239,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -7113,7 +7174,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 238,
+              "ligneTableA": 240,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -7139,7 +7200,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 239,
+              "ligneTableA": 241,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -7165,7 +7226,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 240,
+              "ligneTableA": 242,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -7191,7 +7252,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 241,
+              "ligneTableA": 243,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -7230,7 +7291,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 242,
+              "ligneTableA": 244,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -7256,7 +7317,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 243,
+              "ligneTableA": 245,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -7287,7 +7348,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 244,
+              "ligneTableA": 246,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -7313,7 +7374,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 245,
+              "ligneTableA": 247,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -7348,7 +7409,7 @@
           "visible": false,
           "lignes": [
             {
-              "ligneTableA": 246,
+              "ligneTableA": 248,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -7374,7 +7435,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 247,
+              "ligneTableA": 249,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -7400,7 +7461,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 248,
+              "ligneTableA": 250,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -7426,7 +7487,7 @@
               "facteur": null
             },
             {
-              "ligneTableA": 249,
+              "ligneTableA": 251,
               "source": "P",
               "cat": "V",
               "direction": "SP→A",
@@ -7452,7 +7513,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 250,
+              "ligneTableA": 252,
               "source": "A",
               "cat": "I",
               "direction": "A→SP",
@@ -7482,7 +7543,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 251,
+              "ligneTableA": 253,
               "source": "P",
               "cat": "A",
               "direction": "SP→SE",
@@ -7508,7 +7569,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 252,
+              "ligneTableA": 254,
               "source": "P",
               "cat": "A",
               "direction": "SP→SE",
@@ -7534,7 +7595,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 253,
+              "ligneTableA": 255,
               "source": "P",
               "cat": "V",
               "direction": "SE↔SP",
@@ -7573,7 +7634,7 @@
           "visible": true,
           "lignes": [
             {
-              "ligneTableA": 254,
+              "ligneTableA": 256,
               "source": "P",
               "cat": "A",
               "direction": "SP→SE",

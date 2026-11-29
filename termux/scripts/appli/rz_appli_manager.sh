@@ -73,7 +73,12 @@
 #   rz_resource_lock.sh (V1.2)
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 1.3  (13/07/2026 — correctif Claude : bloc source/else corrompu
+# VERSION : 1.4  (29/11/2026 - Claude) : catégorie E réservée aux URGENCES (règle R0_DetectUrgence de SP : toute
+#           trame E = urgence). Constaté le 29/11 : un simple « statusGyro = OFF »
+#           mettait le robot en urgence. Décision de Vincent : corriger à la source,
+#           les informations non urgentes partent en catégorie I.
+#           Refus du zoom (caméra occupée) : $I:CamSE:error au lieu de $E.
+# VERSION PRÉCÉDENTE : 1.3  (13/07/2026 — correctif Claude : bloc source/else corrompu
 #           lors d'un copier-coller précédent — "source" s'était retrouvé
 #           sans argument et "else" collé au chemin sans espace, syntaxe
 #           bash invalide. Chemin shellcheck corrigé (../utils/, pas ./ —
@@ -167,7 +172,7 @@ route_appli() {
 
                     if ! holder_cam=$(lock_resource camera "$ZOOM_LOCK_OWNER"); then
                         log "REFUS zoom : caméra déjà détenue par '$holder_cam'"
-                        send_vpiv_direct "\$E:CamSE:error:*:CAM_LOCKED_${holder_cam}#"
+                        send_vpiv_direct "\$I:CamSE:error:*:CAM_LOCKED_${holder_cam}#"   # (v1.4) I : refus, pas urgence
                         send_vpiv_direct "\$I:COM:error:SE:\"Zoom indisponible : caméra utilisée par ${holder_cam}\"#"
                         return 1
                     fi
@@ -261,7 +266,7 @@ process_trame() {
 
 main() {
     log "=========================================="
-    log "Démarrage rz_appli_manager.sh v1.3"
+    log "Démarrage rz_appli_manager.sh v1.4"
     log "=========================================="
 
     # Vérifications

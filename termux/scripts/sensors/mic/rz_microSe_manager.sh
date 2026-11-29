@@ -51,7 +51,8 @@
 #   $I:MicroSE:modeMicro:*:intensite#       ACK mode
 #   $I:MicroSE:paraMicro:*:{...}#           ACK paramètres
 #   $F:MicroSE:dataContRMS:*:342#           Niveau RMS (0–1000)
-#   $E:MicroSE:alerte:*:fort#              Seuil franchi (faible|moyen|fort|silence)
+#   $I:MicroSE:alerte:*:fort#              Seuil franchi (faible|moyen|fort|silence)
+#                                           (v2.2 : catégorie I, ce n'est pas une urgence)
 #   $F:MicroSE:direction:*:35#              Angle orientation (orientation/surveillance)
 #   $I:COM:error:SE:"MicroSE : ..."#        Erreur non critique
 #
@@ -79,7 +80,13 @@
 #   rz_balayage_sonore.sh : dans le même répertoire
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.1  ((alerte) → alerte — cohérence Table A v3, pas de parenthèses dans PROP)
+# VERSION : 2.2  (29/11/2026 - Claude) : catégorie E réservée aux URGENCES (règle R0_DetectUrgence de SP : toute
+#           trame E = urgence). Constaté le 29/11 : un simple « statusGyro = OFF »
+#           mettait le robot en urgence. Décision de Vincent : corriger à la source,
+#           les informations non urgentes partent en catégorie I.
+#           MicroSE.alerte (niveau sonore) passe en $I.
+# DATE    : 2026-11-29
+# VERSION PRÉCÉDENTE : 2.1  ((alerte) → alerte — cohérence Table A v3, pas de parenthèses dans PROP)
 # DATE    : 2026-03-12
 # =============================================================================
 
@@ -305,7 +312,8 @@ check_alerte() {
     local duree=$(( now - timestamp_seuil ))
     if (( duree >= holdTime )) && [ "$niveau_actuel" != "$niveau_precedent" ]; then
         # Seuil maintenu suffisamment longtemps → envoi alerte (NATURE=Event)
-        send_vpiv "\$E:MicroSE:alerte:*:${niveau_actuel}#"
+        # (v2.2) Catégorie I : un niveau sonore n'est pas une urgence pour SP.
+        send_vpiv "\$I:MicroSE:alerte:*:${niveau_actuel}#"
         log_mic "alerte → ${niveau_actuel} (maintenu ${duree}ms)"
         niveau_precedent="$niveau_actuel"
     fi
@@ -428,7 +436,7 @@ run_cycle() {
 
 main() {
     log_mic "=========================================="
-    log_mic "Démarrage rz_microSe_manager.sh  v2.0"
+    log_mic "Démarrage rz_microSe_manager.sh  v2.2"
     log_mic "=========================================="
 
     # Vérifications dépendances

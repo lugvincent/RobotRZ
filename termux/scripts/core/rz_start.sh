@@ -68,10 +68,17 @@
 #   jq, mosquitto_sub, mosquitto_pub
 #   rz_vpiv_parser.sh, rz_state-manager.sh
 #   rz_sys_monitor.sh, rz_gyro_manager.sh, rz_mg_manager.sh
+#   rz_capteurs_flux.sh (lecteur unique des capteurs, lancé à la demande)
 #   rz_voice_manager.sh, rz_stt_manager.sh
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 1.3  (ajout rz_appli_manager.sh au démarrage core — daemon CAT=A absent depuis
+# VERSION : 1.5  (29/11/2026 - Claude : rz_capteurs_flux.sh, seul lecteur des capteurs,
+#                 est lancé À LA DEMANDE : « ajuster » dans start_sensors() (rien
+#                 ne tourne si Gyro et Mag sont sur OFF), « arreter » dans --stop.
+#                 --status indique quels capteurs il lit.)
+# VERSION PRÉCÉDENTE : 1.4  (28/11/2026 - Claude : lancement permanent de
+#                 rz_capteurs_flux.sh 1.0 -- jamais déployée)
+# VERSION ANTÉRIEURE : 1.3  (ajout rz_appli_manager.sh au démarrage core — daemon CAT=A absent depuis
 #                 la création initiale du script, confirmé manquant lors d'un test du pattern LockSE)
 # DATE    : 2026-06-29
 # =============================================================================
@@ -174,6 +181,10 @@ cmd_stop() {
     kill_process "rz_microSe_manager"
     kill_process "rz_stt_manager"
     kill_process "rz_voice_manager"
+    # (v1.5) Lecteur des capteurs arrêté + sessions termux-sensor restantes tuées +
+    # « termux-sensor -c » : sans cela, des sessions orphelines bloquaient les
+    # capteurs au démarrage suivant (10 constatées le 28/11/2026).
+    bash "$SCRIPTS_DIR/sensors/rz_capteurs_flux.sh" arreter && ok "Capteurs libérés (termux-sensor -c)"
     log "Arrêt terminé."
 }
 
@@ -203,6 +214,14 @@ cmd_status() {
             warn "$proc : non démarré"
         fi
     done
+    # (v1.5) Lecteur des capteurs : arrêté est NORMAL si Gyro et Mag sont sur OFF.
+    local liste
+    liste=$(cat "$BASE_DIR/fifo/capteurs/lecteur.liste" 2>/dev/null)
+    if pgrep -f "rz_capteurs_flux.sh lire" >/dev/null 2>&1; then
+        ok "rz_capteurs_flux : lit « $liste »"
+    else
+        ok "rz_capteurs_flux : arrêté (aucun capteur demandé -- normal si Gyro et Mag sont sur OFF)"
+    fi
 }
 
 # =============================================================================
@@ -306,6 +325,8 @@ start_core() {
     #    lancé manuellement. Confirmé lors d'un test fonctionnel du pattern LockSE.
     kill_process "rz_appli_manager"
     start_bg "appli_manager" "$SCRIPTS_DIR/appli/rz_appli_manager.sh"
+
+    # (v1.5) Le lecteur des capteurs n'est plus lancé ici : voir start_sensors().
     sleep 1
 }
 
@@ -324,6 +345,17 @@ start_sensors() {
         start_bg "sys_monitor" "$SCRIPTS_DIR/sensors/sys/rz_sys_monitor.sh"
     else
         warn "Sys monitor : mode=$mode_sys — non démarré"
+    fi
+
+    # --- (v1.5) Lecteur UNIQUE des capteurs du téléphone (gyroscope, magnétomètre) ---
+    # Lancé AVANT les managers Gyro et Mag, qui lisent ses fichiers
+    # fifo/capteurs/*.json, et seulement si l'un d'eux en a besoin. « ajuster »
+    # relit lui-même les modes (même source que les managers).
+    bash "$SCRIPTS_DIR/sensors/rz_capteurs_flux.sh" ajuster
+    if [ -s "$BASE_DIR/fifo/capteurs/lecteur.liste" ]; then
+        ok "Lecteur des capteurs : « $(cat "$BASE_DIR/fifo/capteurs/lecteur.liste") »"
+    else
+        warn "Lecteur des capteurs : non démarré (Gyro et Mag sur OFF)"
     fi
 
     # --- Gyro ---
@@ -404,7 +436,7 @@ announce_ready() {
 
 main() {
     log "=========================================="
-    log "Démarrage rz_start.sh v1.3"
+    log "Démarrage rz_start.sh v1.4"
     log "=========================================="
 
     case "${1:-}" in

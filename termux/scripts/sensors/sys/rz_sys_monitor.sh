@@ -82,18 +82,20 @@
 # - Noms champs global.json conformes Table A : cpu, thermal, storage, mem, batt
 # - freqCont/freqMoy en SECONDES (pas Hz comme Gyro/Mag) : plus petit = plus fréquent.
 # - termux-battery-status nécessite le package termux-api.
-# - get_thermal() : termux-sensor en premier, fallback sysfs thermal_zone0.
+# - get_thermal() : (v4.1) lit /sys/class/thermal uniquement. NE PAS y remettre
+#   termux-sensor : rz_capteurs_flux.sh doit rester le SEUL à l'utiliser.
 #
 # DÉPENDANCES
 # -----------
 #   jq, awk, top, df  : disponibles dans Termux
-#   termux-sensor     : optionnel pour la température
 #   termux-battery-status : pour la batterie (pkg install termux-api)
 #   fifo_termux_in    : créé par fifo_manager.sh
 #   urgence.sh, alerts_sys.sh : dans lib/
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 4.0  (ajout métrique batt, sens alerte inversé)
+# VERSION : 4.1  (28/11/2026 - Claude : température lue seulement dans /sys, plus
+#                 de termux-sensor ; voir get_thermal et rz_capteurs_flux.sh)
+# VERSION PRÉCÉDENTE : 4.0  (ajout métrique batt, sens alerte inversé)
 # DATE    : 2026-03-05
 # =============================================================================
 
@@ -267,14 +269,13 @@ get_cpu() {
 }
 
 get_thermal() {
-    # Température en °C (entier) — termux-sensor puis fallback sysfs
+    # Température en °C (entier), lue dans /sys.
+    # (v4.1, 28/11/2026) termux-sensor n'est plus appelé ici : le Doro n'a AUCUN
+    # capteur « Temperature » (termux-sensor -l), l'appel échouait donc à chaque
+    # cycle, et chaque session termux-sensor ouverte gênait le seul lecteur des
+    # capteurs, rz_capteurs_flux.sh.
     local temp=""
-    if command -v termux-sensor &>/dev/null; then
-        temp=$(termux-sensor -s "Temperature" -n 1 2>/dev/null \
-               | jq -r '.values[0] // empty' 2>/dev/null)
-        temp="${temp%.*}"   # Partie entière uniquement
-    fi
-    if [ -z "$temp" ] || [ "$temp" = "0" ]; then
+    if [ -z "$temp" ]; then
         local raw
         raw=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)
         [ -n "$raw" ] && temp=$((raw / 1000)) || temp=0
@@ -455,7 +456,7 @@ mode_alerte() {
 
 main() {
     log_sys "=========================================="
-    log_sys "Démarrage rz_sys_monitor.sh  v4.0"
+    log_sys "Démarrage rz_sys_monitor.sh  v4.1"
     log_sys "=========================================="
 
     # Vérifications dépendances

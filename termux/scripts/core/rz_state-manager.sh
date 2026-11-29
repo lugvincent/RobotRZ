@@ -14,7 +14,10 @@
 #   - Recoit les trames VPIV via mosquitto_sub (topic SE/commande)
 #   - Traite les modules : CfgS, Mtr, STT, et (v2.0) Gyro, Mag, Sys :
 #     un ordre de mode ou de paramètres d'un capteur SE est VALIDÉ, écrit dans son
-#     fichier *_runtime.json, puis le manager du capteur est RELANCÉ. Au démarrage,
+#     fichier *_runtime.json, puis le manager du capteur est RELANCÉ. (v2.1) Pour
+#     Gyro et Mag, le lecteur unique des capteurs (rz_capteurs_flux.sh) est d'abord
+#     AJUSTÉ : démarré, arrêté ou relancé selon les capteurs encore nécessaires.
+#     Au démarrage,
 #     le manager relit ce fichier et renvoie lui-même l'accusé réel à SP
 #     ($I:Gyro:modeGyro:*:<mode>#...) : c'est cet accusé, et lui seul, qui confirme.
 #   - Met a jour global.json apres chaque changement d'etat (ecriture atomique)
@@ -77,7 +80,12 @@
 #   config/keys.json, config/global.json
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.0  (28/11/2026 -- correctif Claude : APPLICATION À CHAUD DES CAPTEURS SE.
+# VERSION : 2.1  (29/11/2026 -- Claude : après un ordre Gyro ou Mag écrit dans son
+#           *_runtime.json, appel de « rz_capteurs_flux.sh ajuster » AVANT la relance
+#           du manager. Le lecteur des capteurs ne tourne ainsi que si Gyro ou Mag en
+#           a besoin, et ne lit que les capteurs demandés (remarque de Vincent :
+#           économie de moyens sur le smartphone SE). Voir appliquer_config_capteur().)
+# VERSION PRÉCÉDENTE : 2.0  (28/11/2026 -- correctif Claude : APPLICATION À CHAUD DES CAPTEURS SE.
 #           AVANT : le cas "Gyro"|"MG" se contentait d'écrire l'ordre reçu dans
 #           fifo_termux_in -- or cette FIFO est la file de SORTIE vers SP (lue
 #           seulement par rz_vpiv_parser.sh, qui la publie sur SE/statut). Effets
@@ -253,6 +261,9 @@ handle_state_transition() {
 #   2. VALIDE la valeur selon la Table A (liste de modes, objet JSON, nombre) ;
 #   3. l'écrit dans le fichier *_runtime.json du capteur (écriture atomique
 #      .tmp + mv), au chemin lu par le manager (.gyro / .mag / .sys) ;
+#   3bis. (v2.1) Gyro et Mag : AJUSTE le lecteur unique des capteurs
+#      (rz_capteurs_flux.sh ajuster), qui relit les modes et ne lit que les
+#      capteurs encore nécessaires (aucun si Gyro et Mag sont sur OFF) ;
 #   4. RELANCE le manager (arrêt puis démarrage, comme rz_start.sh) : au
 #      démarrage il relit le fichier et envoie lui-même les accusés réels
 #      ($I:<VAR>:<prop>:*:<valeur>#). C'est la seule confirmation envoyée à SP.
@@ -338,6 +349,15 @@ appliquer_config_capteur() {
         log "$module.$prop : écriture impossible dans $fichier" "ERROR"
         envoyer_sp "\$I:COM:warn:SE:\"$module.$prop : écriture config impossible\"#"
         return
+    fi
+
+    # --- 3bis. (v2.1) Lecteur des capteurs ajusté AVANT la relance du manager ---
+    # Le manager relancé trouve ainsi le lecteur déjà en route. « ajuster » ne
+    # coupe rien si la liste des capteurs nécessaires n'a pas changé (ex. un
+    # simple changement de paramètres, ou DATACont -> DATAMoy).
+    if [ "$module" = "Gyro" ] || [ "$module" = "Mag" ]; then
+        bash "$SCRIPTS_DIR/sensors/rz_capteurs_flux.sh" ajuster
+        log "$module : lecteur des capteurs ajusté (liste : $(cat "$BASE_DIR/fifo/capteurs/lecteur.liste" 2>/dev/null || echo aucun))" "UPDATE"
     fi
 
     # --- 4. Relance du manager (il renverra lui-même l'accusé réel à SP) ---

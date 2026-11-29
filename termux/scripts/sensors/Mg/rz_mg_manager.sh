@@ -6,7 +6,9 @@
 # OBJECTIF
 # --------
 # Gestionnaire du capteur magnétomètre du smartphone (SE).
-# Fait le pont entre le capteur Android (via termux-sensor) et SP (via FIFO/MQTT/VPIV).
+# Fait le pont entre le capteur Android et SP (via FIFO/MQTT/VPIV). (v2.3) La mesure
+# vient de fifo/capteurs/mag.json, tenu par rz_capteurs_flux.sh : ce manager
+# n'appelle jamais termux-sensor.
 #
 # DESCRIPTION FONCTIONNELLE
 # -------------------------
@@ -58,14 +60,20 @@
 #   check_config.sh     : génère mag_runtime.json avant le démarrage
 #   courant_init.sh     : (dev) génère courant_init.json
 #   rz_vpiv_parser.sh   : lit fifo_termux_in et publie sur MQTT
+#   rz_state-manager.sh : (v2.0+) reçoit les ordres $V:Mag de SP, écrit
+#                         mag_runtime.json, ajuste le lecteur des capteurs (v2.1)
+#                         puis RELANCE ce manager, qui renvoie les accusés réels
+#   rz_capteurs_flux.sh : (v2.3) seul lecteur des capteurs, lancé à la demande ;
+#                         écrit fifo/capteurs/mag.json lu ici
 #   fifo_manager.sh     : crée les pipes nommées (à lancer avant ce script)
 #
 # PRÉCAUTIONS
 # -----------
 # - Le calcul de cap nécessite awk (atan2 non disponible en bash pur).
 # - Les valeurs µT sont multipliées par 100 pour éviter les flottants (règle Table A).
-# - Le capteur "MagneticField" Android peut varier selon le modèle de smartphone.
-#   Tester avec : termux-sensor -s "Magnetometer" -n 1   (v2.2 : « MagneticField » n'existe pas sur le Doro)
+# - Le nom du capteur varie selon le smartphone (Doro : « MMC3630KJ Magnetometer » ;
+#   « MagneticField » n'existe pas). Le nom cherché est réglé dans rz_capteurs_flux.sh.
+#   Liste des capteurs du téléphone : termux-sensor -l  (à faire SE arrêté).
 # - En mode Moy, la moyenne est calculée sur nbValPourMoy valeurs valides
 #   (valeur absolue > seuilMesure), pas sur un nombre fixe de lectures brutes.
 #
@@ -73,11 +81,15 @@
 # -----------
 #   - jq            : manipulation JSON
 #   - awk           : calcul atan2 pour le cap, calcul période (flottant)
-#   - termux-sensor : lecture capteur Android (optionnel, fallback simulation)
+#   - rz_capteurs_flux.sh : fournit la mesure (fifo/capteurs/mag.json)
 #   - fifo_termux_in: pipe nommée créée par fifo_manager.sh
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.2  (28/11/2026 soir - correctif Claude) : capteur lu EN CONTINU
+# VERSION : 2.3  (28/11/2026 nuit - correctif Claude) : le manager ne lance plus
+#   termux-sensor ; il lit la dernière mesure dans fifo/capteurs/mag.json, tenu
+#   par rz_capteurs_flux.sh, SEUL lecteur des capteurs du téléphone (les sessions
+#   termux-sensor orphelines de la v2.2 finissaient par bloquer les capteurs).
+# VERSION PRÉCÉDENTE : 2.2  (28/11/2026 soir - correctif Claude) : capteur lu EN CONTINU
 #   (termux-sensor -n 1 renvoyait « {} » 4 fois sur 5) ; nom « Magnetometer »
 #   (le Doro n'a AUCUN capteur nommé « MagneticField » : c'est un
 #   « MMC3630KJ Magnetometer » -- le capteur n'était donc jamais trouvé) ;
@@ -215,76 +227,34 @@ simulate_measure() {
 }
 
 # =============================================================================
-# FLUX CONTINU DU CAPTEUR (v2.2, 28/11/2026)
+# LECTURE DU CAPTEUR (v2.3, 28/11/2026) : depuis le fichier tenu par rz_capteurs_flux.sh
 # =============================================================================
-# Pourquoi : « termux-sensor -n 1 » (une lecture à la demande) renvoie le plus
-# souvent un objet VIDE « {} » (4 fois sur 5 sur le Doro, essai du 28/11) et met
-# plus d'une seconde. On lance donc termux-sensor UNE fois, en continu, dans un
-# processus compagnon (coproc FLUX) ; jq n'en garde que le tableau des valeurs,
-# une ligne par mesure (les objets vides sont écartés). Le manager lit ensuite
-# la mesure la plus récente quand il en a besoin.
-# Nom du capteur : recherche partielle, sans tenir compte des majuscules ;
-# termux-sensor prend le PREMIER capteur dont le nom contient ce texte
-# (liste du Doro : « termux-sensor -l »).
-NOM_CAPTEUR="Magnetometer"
-FLUX_PID=""
+# Ce manager ne lance PLUS termux-sensor (v2.2 le faisait : chaque relance
+# laissait une session orpheline, et au bout de quelques relances plus aucune
+# ne recevait de mesure -- 10 sessions constatées sur le Doro le 28/11).
+# Le seul lecteur des capteurs est rz_capteurs_flux.sh (lancé À LA DEMANDE par
+# rz_start.sh et rz_state-manager.sh, avant ce manager, si son mode n'est pas OFF),
+# qui écrit la dernière mesure dans fifo/capteurs/mag.json : [a, b, c] en µT.
+FICHIER_MESURE="$BASE_DIR/fifo/capteurs/mag.json"
+AGE_MAX_S=2                   # mesure plus vieille : périmée (capteur muet ou lecteur arrêté)
 echecs_lecture=0              # lectures ratées consécutives
 SEUIL_ECHECS=3                # au-delà : capteur déclaré muet (une seule fois)
 
-demarrer_flux() {
-    arreter_flux
-    # Délai entre deux mesures (ms) déduit de la fréquence du flux, 50 ms minimum
-    local f="${freqCont:-10}"
-    [ "$f" -gt 0 ] 2>/dev/null || f=10
-    local delai=$(( 1000 / f ))
-    [ "$delai" -lt 50 ] && delai=50
-    coproc FLUX {
-        termux-sensor -s "$NOM_CAPTEUR" -d "$delai" 2>/dev/null \
-            | jq -c --unbuffered '[.. | objects | select(has("values")) | .values] | first // empty' 2>/dev/null
-    }
-    log "Flux capteur démarré : « $NOM_CAPTEUR », une mesure toutes les $delai ms (PID $FLUX_PID)"
-}
-
-arreter_flux() {
-    # On tue le processus compagnon et ses enfants (termux-sensor, jq).
-    # PAS de « termux-sensor -c » : il libérerait AUSSI les capteurs des autres managers.
-    if [ -n "${FLUX_PID:-}" ]; then
-        pkill -P "$FLUX_PID" 2>/dev/null
-        kill "$FLUX_PID" 2>/dev/null
-    fi
-    FLUX_PID=""
-}
-
-# =============================================================================
-# LECTURE CAPTEUR RÉEL (v2.2 : depuis le flux continu)
-# =============================================================================
-# Remplit x, y, z (valeur × 100, arrondie à l'entier : pas de décimale en VPIV).
-# Retourne 0 si une mesure est disponible, 1 sinon (après 2 s d'attente au plus).
+# Remplit x, y, z (valeur × 100, arrondie : pas de décimale en VPIV).
+# Retourne 1 si le fichier manque, est périmé ou illisible.
 read_real_sensor() {
-    # (Re)démarrage du flux s'il n'existe pas ou s'est arrêté
-    if [ -z "${FLUX_PID:-}" ] || ! kill -0 "$FLUX_PID" 2>/dev/null || [ -z "${FLUX[0]:-}" ]; then
-        demarrer_flux
-    fi
-    [ -n "${FLUX[0]:-}" ] || return 1
-    local ligne="" l
-    # 1. Mesures accumulées depuis la dernière lecture : on garde la plus RÉCENTE
-    #    (« read -t 0 » dit seulement s'il y a quelque chose à lire, sans attendre)
-    while read -r -t 0 <&"${FLUX[0]}" 2>/dev/null; do
-        IFS= read -r l <&"${FLUX[0]}" || break
-        ligne="$l"
-    done
-    # 2. Rien d'accumulé : on attend la prochaine mesure, 2 s au plus
-    if [ -z "$ligne" ]; then
-        IFS= read -r -t 2 ligne <&"${FLUX[0]}" 2>/dev/null || return 1
-    fi
-    # 3. [a,b,c] -> « x y z » en valeurs × 100 arrondies
-    read -r x y z < <(echo "$ligne" | jq -r 'map(. * 100 | round) | "\(.[0]) \(.[1]) \(.[2])"' 2>/dev/null)
+    [ -f "$FICHIER_MESURE" ] || return 1
+    local age
+    age=$(( $(date +%s) - $(stat -c %Y "$FICHIER_MESURE" 2>/dev/null || echo 0) ))
+    [ "$age" -le "$AGE_MAX_S" ] || return 1
+    read -r x y z < <(jq -r 'map(. * 100 | round) | "\(.[0]) \(.[1]) \(.[2])"' "$FICHIER_MESURE" 2>/dev/null)
     [ -n "$x" ] && [ -n "$y" ] && [ -n "$z" ] && [ "$z" != "null" ]
 }
 
 acquire_measure() {
     # (v2.1) Plus de simulation silencieuse : capteur muet = rien n'est publié.
     #        Simulation possible pour le développement : RZ_SIMULATION=1.
+    # (v2.3) La mesure vient du fichier tenu par rz_capteurs_flux.sh.
     # (v2.2) Tolérance : une lecture ratée isolée n'est plus signalée ; le
     #        capteur n'est déclaré muet qu'après $SEUIL_ECHECS échecs DE SUITE
     #        (fin des alternances ERROR / OK du 28/11).
@@ -301,7 +271,7 @@ acquire_measure() {
     fi
     echecs_lecture=$((echecs_lecture + 1))
     if [ "$echecs_lecture" -eq "$SEUIL_ECHECS" ]; then
-        log "ERREUR : aucune mesure du capteur « $NOM_CAPTEUR » depuis $SEUIL_ECHECS essais -- rien n'est publié. Pour simuler : RZ_SIMULATION=1"
+        log "ERREUR : aucune mesure récente dans $FICHIER_MESURE depuis $SEUIL_ECHECS essais (rz_capteurs_flux.sh arrêté ?) -- rien n'est publié. Pour simuler : RZ_SIMULATION=1"
         send_vpiv "\$I:COM:warn:SE:\"Mag : capteur muet, aucune donnée\"#"
     fi
     sleep 1
@@ -485,12 +455,8 @@ mode_dataMgMoy() {
 # =============================================================================
 
 main() {
-    # (v2.2) À la sortie (mode OFF, relance par rz_state-manager.sh, Ctrl+C), on arrête
-    # le flux du capteur (termux-sensor + jq) pour ne pas laisser de processus orphelin.
-    trap 'arreter_flux' EXIT
-    trap 'exit 0' TERM INT
     log "=========================================="
-    log "Démarrage rz_mg_manager.sh  v2.2"
+    log "Démarrage rz_mg_manager.sh  v2.3"
     log "=========================================="
 
     # Vérification dépendances

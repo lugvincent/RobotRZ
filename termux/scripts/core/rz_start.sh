@@ -27,6 +27,9 @@
 #    - rz_stt_manager.sh     si modeSTT != OFF  (après voice — TTS "prêt" doit sortir)
 #    ⚠️ rz_camera_manager.sh N'EST PAS un daemon — voir note V1.2 ci-dessous.
 # 6. Envoi trame d'annonce vers SP : $I:COM:info:SE:SE_READY#
+#    (v1.6) + PRÉSENCE : $I:COM:presence:SE:EN_LIGNE# sur SE/presence (conservé,
+#    « retain ») et pose du témoin fifo/se_en_ligne. SP répond en envoyant sa
+#    configuration (modes et paramètres des capteurs SE) : SP reste maître.
 # 7. Attente infinie (les daemons tournent en arrière-plan)
 #
 # ⚠️ NOTE V1.2 (juin 2026) — rz_camera_manager.sh retiré de ce script
@@ -42,7 +45,8 @@
 # UTILISATION
 # -----------
 #   bash rz_start.sh          Démarrage normal
-#   bash rz_start.sh --stop   Arrêt propre de tous les managers
+#   bash rz_start.sh --stop   Arrêt propre de tous les managers, puis (v1.6)
+#                             annonce $I:COM:presence:SE:ARRET# à SP
 #   bash rz_start.sh --status Affiche l'état des processus
 #
 # ARTICULATION
@@ -52,6 +56,10 @@
 #   Lance  : rz_vpiv_parser.sh, rz_state-manager.sh
 #   Lance  : managers capteurs selon config
 #   Publie : $I:COM:info:SE:SE_READY# sur SE/statut au démarrage
+#   Publie : (v1.6) SE/presence, conservé : EN_LIGNE (fin du démarrage), ARRET
+#            (fin de --stop). PERDU n'est jamais publié par SE : c'est le
+#            testament confié au broker par rz_vpiv_parser.sh 2.8.
+#   Écrit  : (v1.6) fifo/se_en_ligne, témoin lu par rz_vpiv_parser.sh 2.8
 #
 # PRÉCAUTIONS
 # -----------
@@ -72,7 +80,18 @@
 #   rz_voice_manager.sh, rz_stt_manager.sh
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 1.5  (29/11/2026 - Claude : rz_capteurs_flux.sh, seul lecteur des capteurs,
+# VERSION : 1.7  (29/11/2026 - Claude : modes Sys, Gyro et Mag lus comme le font les
+#                 managers et le lecteur des capteurs : *_runtime.json d'abord,
+#                 courant_init.json à défaut (fonction mode_capteur). Avant, rz_start
+#                 lisait courant_init.json seul : un capteur passé à OFF depuis SP
+#                 (écrit dans *_runtime.json) était quand même lancé, s'arrêtait
+#                 aussitôt (mode OFF) et rz_start affichait à tort « échec au
+#                 démarrage » (constaté par Vincent le 29/11 à 10h27).)
+# VERSION PRÉCÉDENTE : 1.6  (29/11/2026 - Claude : PRÉSENCE DE SE. Annonce EN_LIGNE à la fin du
+#                 démarrage, ARRET à la fin de --stop (sujet SE/presence, conservé),
+#                 témoin fifo/se_en_ligne. Numéro de version affiché au démarrage
+#                 tiré de VERSION_SCRIPT : il disait encore « v1.4 » en v1.5.)
+# VERSION PRÉCÉDENTE : 1.5  (29/11/2026 - Claude : rz_capteurs_flux.sh, seul lecteur des capteurs,
 #                 est lancé À LA DEMANDE : « ajuster » dans start_sensors() (rien
 #                 ne tourne si Gyro et Mag sont sur OFF), « arreter » dans --stop.
 #                 --status indique quels capteurs il lit.)
@@ -97,6 +116,8 @@ SCRIPTS_DIR="$BASE_DIR/scripts"
 CONFIG_DIR="$BASE_DIR/config"
 LOG_DIR="$BASE_DIR/logs"
 FIFO_DIR="$BASE_DIR/fifo"
+VERSION_SCRIPT="1.7"                        # affichée au démarrage (à tenir à jour avec l'en-tête)
+TEMOIN_EN_LIGNE="$FIFO_DIR/se_en_ligne"    # (v1.6) « SE prêt » : lu par rz_vpiv_parser.sh
 
 COURANT_INIT="$CONFIG_DIR/courant_init.json"
 KEYS_FILE="$CONFIG_DIR/keys.json"
@@ -130,6 +151,16 @@ err()  { log "✗ $1" "ERR";  }
 # Lecture d'une valeur dans courant_init.json
 cfg() {
     jq -r "$1 // empty" "$COURANT_INIT" 2>/dev/null
+}
+
+# (v1.7) Mode d'un capteur lu COMME LE FAIT SON MANAGER : config/<fichier runtime>
+# d'abord (c'est là que rz_state-manager.sh écrit les ordres de SP), sinon
+# courant_init.json.   $1 = fichier runtime (ex. gyro_runtime.json)   $2 = chemin jq
+mode_capteur() {
+    local m=""
+    [ -f "$CONFIG_DIR/$1" ] && m=$(jq -r "$2 // empty" "$CONFIG_DIR/$1" 2>/dev/null)
+    [ -z "$m" ] && m=$(cfg "$2")
+    echo "$m"
 }
 
 # Tuer proprement un ou plusieurs processus par pattern
@@ -172,6 +203,8 @@ start_bg() {
 
 cmd_stop() {
     log "Arrêt de tous les managers SE..."
+    # (v1.6) Le témoin est retiré D'ABORD : le parseur ne doit plus republier EN_LIGNE.
+    rm -f "$TEMOIN_EN_LIGNE"
     kill_process "rz_vpiv_parser"
     kill_process "rz_state-manager"
     kill_process "rz_appli_manager"
@@ -185,6 +218,16 @@ cmd_stop() {
     # « termux-sensor -c » : sans cela, des sessions orphelines bloquaient les
     # capteurs au démarrage suivant (10 constatées le 28/11/2026).
     bash "$SCRIPTS_DIR/sensors/rz_capteurs_flux.sh" arreter && ok "Capteurs libérés (termux-sensor -c)"
+    # (v1.6) Annonce d'arrêt VOLONTAIRE, publiée APRÈS l'arrêt du parseur : si sa
+    # connexion avait laissé partir le testament « PERDU », ARRET le remplace
+    # (le broker ne conserve que le dernier message de SE/presence).
+    sleep 1
+    if mosquitto_pub -h "$MQTT_HOST" -p 1883 -u "$MQTT_USER" -P "$MQTT_PASS" \
+           -t "SE/presence" -q 1 -r -m "\$I:COM:presence:SE:ARRET#" >/dev/null 2>&1; then
+        ok "Présence : ARRET annoncé à SP"
+    else
+        warn "Présence : ARRET non annoncé (broker injoignable) -- SP verra « liaison perdue »"
+    fi
     log "Arrêt terminé."
 }
 
@@ -339,7 +382,7 @@ start_sensors() {
 
     # --- Sys monitor ---
     local mode_sys
-    mode_sys=$(cfg '.sys.modeSys')
+    mode_sys=$(mode_capteur sys_runtime.json '.sys.modeSys')
     if [ -n "$mode_sys" ] && [ "$mode_sys" != "OFF" ]; then
         kill_process "rz_sys_monitor"
         start_bg "sys_monitor" "$SCRIPTS_DIR/sensors/sys/rz_sys_monitor.sh"
@@ -360,7 +403,7 @@ start_sensors() {
 
     # --- Gyro ---
     local mode_gyro
-    mode_gyro=$(cfg '.gyro.modeGyro')
+    mode_gyro=$(mode_capteur gyro_runtime.json '.gyro.modeGyro')
     if [ -n "$mode_gyro" ] && [ "$mode_gyro" != "OFF" ]; then
         kill_process "rz_gyro_manager"
         start_bg "gyro_manager" "$SCRIPTS_DIR/sensors/gyro/rz_gyro_manager.sh"
@@ -370,7 +413,7 @@ start_sensors() {
 
     # --- Magnétomètre ---
     local mode_mg
-    mode_mg=$(cfg '.mag.modeMg')
+    mode_mg=$(mode_capteur mag_runtime.json '.mag.modeMg')
     if [ -n "$mode_mg" ] && [ "$mode_mg" != "OFF" ]; then
         kill_process "rz_mg_manager"
         start_bg "mg_manager" "$SCRIPTS_DIR/sensors/Mg/rz_mg_manager.sh"
@@ -428,6 +471,15 @@ announce_ready() {
         -m "\$I:COM:info:SE:SE_READY#" \
         -q 1 >/dev/null 2>&1
     ok "Annonce SE_READY envoyée vers SP"
+    # (v1.6) Présence : SE est prêt. Conservé (« -r ») pour que SP le lise même
+    # s'il démarre après SE. SP répond en envoyant sa configuration.
+    touch "$TEMOIN_EN_LIGNE"
+    if mosquitto_pub -h "$MQTT_HOST" -p 1883 -u "$MQTT_USER" -P "$MQTT_PASS" \
+           -t "SE/presence" -q 1 -r -m "\$I:COM:presence:SE:EN_LIGNE#" >/dev/null 2>&1; then
+        ok "Présence : EN_LIGNE annoncé -- SP va envoyer sa configuration"
+    else
+        warn "Présence : EN_LIGNE non annoncé (broker injoignable)"
+    fi
 }
 
 # =============================================================================
@@ -436,7 +488,7 @@ announce_ready() {
 
 main() {
     log "=========================================="
-    log "Démarrage rz_start.sh v1.4"
+    log "Démarrage rz_start.sh v$VERSION_SCRIPT"
     log "=========================================="
 
     case "${1:-}" in
@@ -450,6 +502,7 @@ main() {
             ;;
     esac
 
+    rm -f "$TEMOIN_EN_LIGNE"        # (v1.6) témoin d'une session précédente non arrêtée
     check_deps
     check_mqtt
     check_fifos

@@ -47,6 +47,12 @@
 # ------------
 #   Écoute  : MQTT topic SE/commande  (mosquitto_sub)
 #   Publie  : MQTT topic SE/statut    (ACK, erreurs)
+#   Publie  : MQTT topic SE/presence  (v2.8 : seulement EN_LIGNE après une
+#             reconnexion ; le TESTAMENT « PERDU » est confié au broker, voir
+#             lecteur_fifo_vers_mqtt). EN_LIGNE au démarrage et ARRET à l'arrêt
+#             sont publiés par rz_start.sh.
+#   Lit     : fifo/se_en_ligne        (v2.8 : témoin posé par rz_start.sh quand SE
+#             est prêt ; s'il existe, une reconnexion republie EN_LIGNE)
 #   Écrit   : fifo/fifo_termux_in     (= FILE DE SORTIE vers SP : tout ce qui y est
 #                                       écrit est publié sur SE/statut, voir main())
 #   Écrit   : fifo/fifo_tasker_in     (Tasker bridge)
@@ -80,7 +86,15 @@
 #                               fallback polling 300ms si absent
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.7  (28/11/2026 soir -- correctif Claude : FILE DE SORTIE FIABLE.
+# VERSION : 2.8  (29/11/2026 -- Claude : PRÉSENCE DE SE (lot « Présence et
+#           synchronisation »). La connexion permanente de publication vers SP
+#           (mosquitto_pub -l) confie au broker un TESTAMENT (« Last Will and
+#           Testament ») : si SE disparaît sans prévenir (téléphone éteint, Termux
+#           tué, Wi-Fi perdu), le broker publie lui-même, au plus tard 15 s après,
+#           $I:COM:presence:SE:PERDU# sur SE/presence (message conservé, « retain »).
+#           Après une reconnexion, EN_LIGNE est republié si SE était prêt.
+#           Voir lecteur_fifo_vers_mqtt().)
+# VERSION PRÉCÉDENTE : 2.7  (28/11/2026 soir -- correctif Claude : FILE DE SORTIE FIABLE.
 #           La FIFO fifo_termux_in était ouverte et refermée à chaque trame :
 #           trames perdues et « Broken pipe » chez les managers. Voir la fonction
 #           lecteur_fifo_vers_mqtt().)
@@ -164,6 +178,11 @@ MQTT_PASS=$(jq -r '.MQTT_PASS // empty' "$KEYS_FILE" 2>/dev/null)
 MQTT_HOST=$(jq -r '.MQTT_HOST // empty' "$KEYS_FILE" 2>/dev/null)
 # Fallback si keys.json absent
 MQTT_BROKER="${MQTT_HOST:-robotz-vincent.duckdns.org}"
+
+# ── (v2.8) Présence de SE ──
+TOPIC_PRESENCE="SE/presence"
+KEEPALIVE_S=10                       # le broker déclare SE perdu après 1,5 x 10 s = 15 s de silence
+TEMOIN_EN_LIGNE="$FIFO_DIR/se_en_ligne"   # posé par rz_start.sh quand SE est prêt
 
 # =============================================================================
 # UTILITAIRES
@@ -473,23 +492,83 @@ process_command() {
 #      aucune perte ni « Broken pipe » ;
 #   2. UN seul mosquitto_pub permanent, en mode « -l » (une ligne lue = un
 #      message publié), relancé au bout de 2 s s'il s'arrête (coupure réseau) ;
+#      (v2.8) le journal n'écrit plus sur la sortie standard dans cette boucle :
+#      en v2.7, chaque ligne « FIFO→MQTT : ... » partait AUSSI vers SP comme un
+#      message (SP la rejetait : « Trame non-VPIV ignorée ») ;
 #   3. le journal ne note plus les flux de mesures ($F...), qui le remplissaient
 #      inutilement (plusieurs par seconde) ; toutes les autres trames y restent.
+#
+# (v2.8) PRÉSENCE : cette connexion permanente porte le TESTAMENT de SE.
+#   - « -k 10 » : SE envoie un signe de vie au broker toutes les 10 s, même sans
+#     trame à publier. Sans nouvelles pendant 15 s, le broker considère SE perdu.
+#   - « --will-* » : message que le broker publiera À LA PLACE de SE s'il le perd
+#     sans avoir été prévenu : $I:COM:presence:SE:PERDU# sur SE/presence, QoS 1,
+#     conservé (« retain ») pour que SP le lise même s'il redémarre ensuite.
+#   - « -i RZ_SE_statut » : identifiant FIXE. Quand SE se reconnecte, le broker
+#     ferme l'ancienne connexion et publie son testament TOUT DE SUITE, puis SE
+#     republie EN_LIGNE : l'ordre final est donc juste. (Avec un identifiant
+#     changeant, le testament de l'ancienne connexion partait 15 s plus tard et
+#     écrasait le EN_LIGNE.)
+#     ✅ Vérifié avec un vrai broker mosquitto 2.0 : client tué -> PERDU aussitôt ;
+#     client figé (réseau coupé) -> PERDU après 15 s ; reprise de session ->
+#     testament de l'ancienne connexion publié aussitôt.
+#   - Un arrêt NORMAL (rz_start.sh --stop) n'annonce pas PERDU de façon durable :
+#     rz_start.sh publie ARRET juste après, qui remplace le message conservé.
+#     SP distingue ainsi « SE arrêté » de « liaison perdue ».
+#   - mosquitto_pub tourne en « coprocessus » (coproc) : ce script lui écrit les
+#     trames et vérifie toutes les 5 s qu'il est vivant. S'il est mort (coupure
+#     réseau), il est relancé avant d'écrire la trame suivante : aucune trame
+#     n'est plus avalée par une connexion morte. Après chaque (re)lancement, si
+#     SE est prêt (témoin fifo/se_en_ligne posé par rz_start.sh), EN_LIGNE est
+#     republié : SP renvoie alors sa configuration, comme au démarrage.
 # =============================================================================
+
+# Lance (ou relance) la connexion permanente de publication vers SP.
+demarrer_publication() {
+    coproc PUB { mosquitto_pub -h "$MQTT_BROKER" -p 1883 -u "$MQTT_USER" -P "$MQTT_PASS" \
+                     -i "RZ_SE_statut" -t "SE/statut" -q 0 -l -k "$KEEPALIVE_S" \
+                     --will-topic "$TOPIC_PRESENCE" \
+                     --will-payload "\$I:COM:presence:SE:PERDU#" \
+                     --will-qos 1 --will-retain >/dev/null 2>&1; }
+    exec 4>&"${PUB[1]}"              # copie stable du tuyau d'écriture vers mosquitto_pub
+    PID_PUB=$PUB_PID
+    sleep 1                          # laisse la connexion s'établir
+    if [ -f "$TEMOIN_EN_LIGNE" ] && kill -0 "$PID_PUB" 2>/dev/null; then
+        mosquitto_pub -h "$MQTT_BROKER" -p 1883 -u "$MQTT_USER" -P "$MQTT_PASS" \
+            -t "$TOPIC_PRESENCE" -q 1 -r -m "\$I:COM:presence:SE:EN_LIGNE#" >/dev/null 2>&1 \
+            && log "Présence : EN_LIGNE republié après (re)connexion" >/dev/null
+    fi
+}
+
 lecteur_fifo_vers_mqtt() {
+    trap '' PIPE                     # écrire vers un mosquitto_pub mort : erreur, pas arrêt du script
     exec 3<> "$FIFO_TERMUX"          # ouverture permanente lecture-écriture (jamais de fin de fichier)
+    demarrer_publication
+    local trame
     while true; do
-        while read -r trame <&3; do
+        if read -r -t 5 trame <&3; then
             [ -n "$trame" ] || continue
             case "$trame" in
                 \$F:*) ;;                                   # flux de mesures : pas journalisé
-                *) log "FIFO→MQTT : $trame" ;;
+                *) log "FIFO→MQTT : $trame" >/dev/null ;;
             esac
-            printf '%s\n' "$trame"                          # vers mosquitto_pub -l (ci-dessous)
-        done | mosquitto_pub -h "$MQTT_BROKER" -p 1883 -u "$MQTT_USER" -P "$MQTT_PASS" \
-                   -t "SE/statut" -q 0 -l >/dev/null 2>&1
-        log "WARN : publication MQTT SE/statut interrompue -- relance dans 2 s"
-        sleep 2
+            # Connexion morte ? relance AVANT d'écrire, pour ne pas perdre la trame.
+            if ! kill -0 "$PID_PUB" 2>/dev/null; then
+                log "WARN : publication MQTT SE/statut interrompue -- relance" >/dev/null
+                sleep 2; demarrer_publication
+            fi
+            printf '%s\n' "$trame" >&4 2>/dev/null || {
+                log "WARN : écriture vers mosquitto_pub impossible -- relance" >/dev/null
+                sleep 2; demarrer_publication
+                printf '%s\n' "$trame" >&4 2>/dev/null
+            }
+        else
+            # Aucune trame depuis 5 s : on vérifie seulement que la connexion vit.
+            if ! kill -0 "$PID_PUB" 2>/dev/null; then
+                log "WARN : publication MQTT SE/statut interrompue -- relance" >/dev/null
+                sleep 2; demarrer_publication
+            fi
+        fi
     done
 }
 
@@ -500,7 +579,7 @@ lecteur_fifo_vers_mqtt() {
 
 main() {
     log "=========================================="
-    log "Démarrage rz_vpiv_parser.sh  v2.7"
+    log "Démarrage rz_vpiv_parser.sh  v2.8"
     log "=========================================="
 
     # Vérification dépendances

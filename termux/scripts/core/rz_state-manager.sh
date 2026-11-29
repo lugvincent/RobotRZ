@@ -80,7 +80,11 @@
 #   config/keys.json, config/global.json
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.1  (29/11/2026 -- Claude : après un ordre Gyro ou Mag écrit dans son
+# VERSION : 2.2  (29/11/2026 -- Claude : COMMENTAIRES SEULEMENT, code inchangé. La
+#           précaution d'appliquer_config_capteur() disait que SP renvoie sa
+#           configuration « après SE_READY » : ce renvoi n'existait pas ; il existe
+#           maintenant (lot « Présence et synchronisation »), sur EN_LIGNE.)
+# VERSION PRÉCÉDENTE : 2.1  (29/11/2026 -- Claude : après un ordre Gyro ou Mag écrit dans son
 #           *_runtime.json, appel de « rz_capteurs_flux.sh ajuster » AVANT la relance
 #           du manager. Le lecteur des capteurs ne tourne ainsi que si Gyro ou Mag en
 #           a besoin, et ne lit que les capteurs demandés (remarque de Vincent :
@@ -272,7 +276,9 @@ handle_state_transition() {
 # PRÉCAUTIONS
 #   - Le changement dure jusqu'au prochain check_config.sh, qui régénère les
 #     *_runtime.json depuis courant_init.json. C'est voulu : SP reste maître et
-#     renvoie sa configuration après SE_READY.
+#     renvoie sa configuration quand SE s'annonce EN_LIGNE (v2.2 : c'est fait
+#     depuis le 29/11/2026 par le nœud « Présence SE » de SP, sur le sujet
+#     SE/presence ; voir rz_start.sh 1.6 et rz_vpiv_parser.sh 2.8).
 #   - Relancer un manager coupe son flux une à deux secondes : normal.
 # =============================================================================
 envoyer_sp() {

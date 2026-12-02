@@ -86,7 +86,17 @@
 #                               fallback polling 300ms si absent
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.9  (29/11/2026 -- Claude : catégorie E réservée aux URGENCES (règle R0_DetectUrgence de SP : toute
+# VERSION : 2.10 (02/12/2026 -- Claude : SIGNE DE VIE « EN_LIGNE » toutes les 30 s.
+#           Constaté par Vincent le 02/12 (essai Wi-Fi coupé) : après le retour du
+#           réseau, SP restait sur « liaison perdue ». Cause, vérifiée sur un vrai
+#           broker : mosquitto_pub -l NE S'ARRÊTE PAS quand la liaison tombe, il se
+#           RECONNECTE TOUT SEUL ; la v2.8 attendait sa mort pour republier EN_LIGNE,
+#           ce qui n'arrivait jamais, et le message conservé restait « PERDU ».
+#           Désormais, tant que SE est prêt (témoin fifo/se_en_ligne), EN_LIGNE est
+#           republié toutes les PERIODE_PRESENCE_S secondes : retour constaté par SP
+#           en 30 s au plus. SP (Présence SE 1.2) ne renvoie sa configuration qu'au
+#           PASSAGE à EN_LIGNE, pas à chaque signe de vie.)
+# VERSION PRÉCÉDENTE : 2.9  (29/11/2026 -- Claude : catégorie E réservée aux URGENCES (règle R0_DetectUrgence de SP : toute
 #           trame E = urgence). Constaté le 29/11 : un simple « statusGyro = OFF »
 #           mettait le robot en urgence. Décision de Vincent : corriger à la source,
 #           les informations non urgentes partent en catégorie I.
@@ -189,6 +199,7 @@ MQTT_BROKER="${MQTT_HOST:-robotz-vincent.duckdns.org}"
 TOPIC_PRESENCE="SE/presence"
 KEEPALIVE_S=10                       # le broker déclare SE perdu après 1,5 x 10 s = 15 s de silence
 TEMOIN_EN_LIGNE="$FIFO_DIR/se_en_ligne"   # posé par rz_start.sh quand SE est prêt
+PERIODE_PRESENCE_S=30                # (v2.10) signe de vie EN_LIGNE (voir lecteur_fifo_vers_mqtt)
 
 # =============================================================================
 # UTILITAIRES
@@ -546,12 +557,27 @@ demarrer_publication() {
     fi
 }
 
+# (v2.10) Signe de vie : republie EN_LIGNE (message conservé) si SE est prêt et que
+# la dernière annonce date de plus de PERIODE_PRESENCE_S. Indispensable car le
+# testament « PERDU » peut avoir été publié pendant une coupure réseau alors que
+# mosquitto_pub, lui, s'est reconnecté sans s'arrêter (vérifié le 02/12/2026).
+# $SECONDS : compteur de secondes de bash depuis le lancement du script.
+DERNIERE_ANNONCE=0
+signe_de_vie() {
+    [ -f "$TEMOIN_EN_LIGNE" ] || return 0
+    [ $(( SECONDS - DERNIERE_ANNONCE )) -ge "$PERIODE_PRESENCE_S" ] || return 0
+    DERNIERE_ANNONCE=$SECONDS
+    mosquitto_pub -h "$MQTT_BROKER" -p 1883 -u "$MQTT_USER" -P "$MQTT_PASS" \
+        -t "$TOPIC_PRESENCE" -q 1 -r -m "\$I:COM:presence:SE:EN_LIGNE#" >/dev/null 2>&1
+}
+
 lecteur_fifo_vers_mqtt() {
     trap '' PIPE                     # écrire vers un mosquitto_pub mort : erreur, pas arrêt du script
     exec 3<> "$FIFO_TERMUX"          # ouverture permanente lecture-écriture (jamais de fin de fichier)
     demarrer_publication
     local trame
     while true; do
+        signe_de_vie                 # (v2.10) au plus une annonce toutes les 30 s
         if read -r -t 5 trame <&3; then
             [ -n "$trame" ] || continue
             case "$trame" in
@@ -585,7 +611,7 @@ lecteur_fifo_vers_mqtt() {
 
 main() {
     log "=========================================="
-    log "Démarrage rz_vpiv_parser.sh  v2.9"
+    log "Démarrage rz_vpiv_parser.sh  v2.10"
     log "=========================================="
 
     # Vérification dépendances

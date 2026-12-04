@@ -12,7 +12,7 @@
 # DESCRIPTION FONCTIONNELLE
 # -------------------------
 #   - Recoit les trames VPIV via mosquitto_sub (topic SE/commande)
-#   - Traite les modules : CfgS, Mtr, STT, et (v2.0) Gyro, Mag, Sys :
+#   - Traite les modules : CfgS, Mtr, STT, et (v2.0) Gyro, Mag, Sys, (v2.3) MicroSE :
 #     un ordre de mode ou de paramètres d'un capteur SE est VALIDÉ, écrit dans son
 #     fichier *_runtime.json, puis le manager du capteur est RELANCÉ. (v2.1) Pour
 #     Gyro et Mag, le lecteur unique des capteurs (rz_capteurs_flux.sh) est d'abord
@@ -80,7 +80,15 @@
 #   config/keys.json, config/global.json
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.2  (29/11/2026 -- Claude : COMMENTAIRES SEULEMENT, code inchangé. La
+# VERSION : 2.3  (04/12/2026 -- Claude : MICRO DU DORO (MicroSE) PILOTABLE À CHAUD
+#           (lot Micro). modeMicro et paraMicro sont validés, écrits dans
+#           config/sensors/mic_config.json (clé .mic, celle que lit
+#           rz_microSe_manager.sh), puis le manager est relancé et renvoie
+#           lui-même l'accusé. Mode « off » : le manager est ARRÊTÉ (pas de
+#           processus inutile, micro libéré pour la voix) et c'est le
+#           state-manager qui envoie l'accusé, puisqu'il n'y a plus de manager
+#           pour le faire. Voir appliquer_config_capteur().)
+# VERSION PRÉCÉDENTE : 2.2  (29/11/2026 -- Claude : COMMENTAIRES SEULEMENT, code inchangé. La
 #           précaution d'appliquer_config_capteur() disait que SP renvoie sa
 #           configuration « après SE_READY » : ce renvoi n'existait pas ; il existe
 #           maintenant (lot « Présence et synchronisation »), sur EN_LIGNE.)
@@ -260,7 +268,7 @@ handle_state_transition() {
 # =============================================================================
 # FONCTION : appliquer_config_capteur  (v2.0, 28/11/2026)
 #
-# Applique À CHAUD un ordre SP sur un capteur SE (Gyro, Mag, Sys) :
+# Applique À CHAUD un ordre SP sur un capteur SE (Gyro, Mag, Sys, et MicroSE en v2.3) :
 #   1. reconnaît le capteur et la propriété (sinon : refus) ;
 #   2. VALIDE la valeur selon la Table A (liste de modes, objet JSON, nombre) ;
 #   3. l'écrit dans le fichier *_runtime.json du capteur (écriture atomique
@@ -280,6 +288,10 @@ handle_state_transition() {
 #     depuis le 29/11/2026 par le nœud « Présence SE » de SP, sur le sujet
 #     SE/presence ; voir rz_start.sh 1.6 et rz_vpiv_parser.sh 2.8).
 #   - Relancer un manager coupe son flux une à deux secondes : normal.
+#   - (v2.3) MicroSE : si le mode en vigueur est « off » après l'écriture, le
+#     manager est arrêté et NON relancé (économie, et le micro reste libre pour
+#     la commande vocale d'AutoVoice). Le state-manager envoie alors lui-même
+#     l'accusé $I:MicroSE:<prop>:*:<valeur>#.
 # =============================================================================
 envoyer_sp() {
     mosquitto_pub -h "$MQTT_HOST" -p 1883 \
@@ -306,6 +318,10 @@ appliquer_config_capteur() {
             fichier="$CONFIG_DIR/sys_runtime.json"; cle="sys"
             script="$SCRIPTS_DIR/sensors/sys/rz_sys_monitor.sh"; journal="sys_monitor"; motif="rz_sys_monitor"
             modes_ok="OFF FLOW MOY ALERTE" ;;
+        "MicroSE")                                    # (v2.3) micro du Doro (niveau sonore)
+            fichier="$CONFIG_DIR/sensors/mic_config.json"; cle="mic"
+            script="$SCRIPTS_DIR/sensors/mic/rz_microSe_manager.sh"; journal="micro_manager"; motif="rz_microSe_manager"
+            modes_ok="off normal intensite orientation surveillance" ;;   # en minuscules (Table A)
         *)
             log "$module.$prop : capteur sans application à chaud -- ignoré" "WARN"
             return ;;
@@ -314,7 +330,7 @@ appliquer_config_capteur() {
     # --- 2. Validation de la valeur selon la propriété (Table A) ---
     local filtre_jq                                   # expression jq qui pose la valeur
     case "$prop" in
-        modeGyro|modeMg|modeSys)
+        modeGyro|modeMg|modeSys|modeMicro)
             # Le mode doit faire partie de la liste exacte (espaces ajoutés pour un test « mot entier »)
             if [[ " $modes_ok " != *" $valeur "* ]]; then
                 log "$module.$prop = '$valeur' refusé (attendu : $modes_ok)" "WARN"
@@ -322,7 +338,7 @@ appliquer_config_capteur() {
                 return
             fi
             filtre_jq=".${cle}.${prop} = \$v" ;;
-        paraGyro|paraMg|paraSys)
+        paraGyro|paraMg|paraSys|paraMicro)
             # Doit être un objet JSON ; il REMPLACE l'objet entier (comme le décrit la Table A)
             if ! echo "$valeur" | jq -e 'type == "object"' >/dev/null 2>&1; then
                 log "$module.$prop refusé : objet JSON attendu" "WARN"
@@ -346,6 +362,7 @@ appliquer_config_capteur() {
     # --- 3. Écriture atomique dans le fichier runtime ---
     # Fichier absent (check_config.sh jamais lancé) : on part d'un objet vide ; le
     # manager complètera les paramètres manquants avec ses valeurs par défaut.
+    mkdir -p "$(dirname "$fichier")"                 # (v2.3) config/sensors/ pour le micro
     [ -f "$fichier" ] || echo "{\"$cle\":{}}" > "$fichier"
     if jq --arg v "$valeur" "$filtre_jq" "$fichier" > "${fichier}.tmp" 2>/dev/null; then
         mv "${fichier}.tmp" "$fichier"
@@ -373,6 +390,14 @@ appliquer_config_capteur() {
         # shellcheck disable=SC2086   # découpage voulu : plusieurs PID possibles
         kill $pids 2>/dev/null
         sleep 0.5
+    fi
+    # (v2.3) MicroSE sur « off » : on n'en relance PAS (économie, micro libre pour
+    # la voix). L'accusé vient donc d'ici. Le mode est relu dans le fichier, car un
+    # ordre paraMicro arrivé pendant que le micro est sur off ne doit rien lancer.
+    if [ "$module" = "MicroSE" ] && [ "$(jq -r '.mic.modeMicro // "off"' "$fichier" 2>/dev/null)" = "off" ]; then
+        envoyer_sp "\$I:MicroSE:${prop}:*:${valeur}#"
+        log "MicroSE : mode off -- manager arrêté, non relancé ; accusé envoyé par le state-manager" "UPDATE"
+        return
     fi
     if [ -f "$script" ]; then
         nohup bash "$script" >> "$LOG_DIR/${journal}.log" 2>&1 &
@@ -459,7 +484,7 @@ process_mqtt_command() {
                         ;;
                 esac
                 ;;
-            "Gyro"|"Mag"|"MG"|"Sys")
+            "Gyro"|"Mag"|"MG"|"Sys"|"MicroSE")
                 # (v2.0) Application à chaud, voir appliquer_config_capteur().
                 # AVANT : printf "$msg" > fifo_termux_in -- renvoyait l'ordre à SP.
                 if [[ "$TYPE" == "V" ]]; then

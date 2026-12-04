@@ -80,7 +80,11 @@
 #   rz_voice_manager.sh, rz_stt_manager.sh
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 1.7  (29/11/2026 - Claude : modes Sys, Gyro et Mag lus comme le font les
+# VERSION : 1.8  (04/12/2026 - Claude : le mode du micro (MicroSE) est lu comme le fait
+#                 son manager : config/sensors/mic_config.json d'abord (c'est là que
+#                 rz_state-manager.sh 2.3 écrit les ordres de SP), courant_init.json
+#                 à défaut. Même correction que la 1.7 pour Sys, Gyro et Mag.)
+# VERSION PRÉCÉDENTE : 1.7  (29/11/2026 - Claude : modes Sys, Gyro et Mag lus comme le font les
 #                 managers et le lecteur des capteurs : *_runtime.json d'abord,
 #                 courant_init.json à défaut (fonction mode_capteur). Avant, rz_start
 #                 lisait courant_init.json seul : un capteur passé à OFF depuis SP
@@ -116,7 +120,7 @@ SCRIPTS_DIR="$BASE_DIR/scripts"
 CONFIG_DIR="$BASE_DIR/config"
 LOG_DIR="$BASE_DIR/logs"
 FIFO_DIR="$BASE_DIR/fifo"
-VERSION_SCRIPT="1.7"                        # affichée au démarrage (à tenir à jour avec l'en-tête)
+VERSION_SCRIPT="1.8"                        # affichée au démarrage (à tenir à jour avec l'en-tête)
 TEMOIN_EN_LIGNE="$FIFO_DIR/se_en_ligne"    # (v1.6) « SE prêt » : lu par rz_vpiv_parser.sh
 
 COURANT_INIT="$CONFIG_DIR/courant_init.json"
@@ -423,7 +427,7 @@ start_sensors() {
 
     # --- Micro SE ---
     local mode_micro
-    mode_micro=$(cfg '.mic.modeMicro')
+    mode_micro=$(mode_capteur sensors/mic_config.json '.mic.modeMicro')   # (v1.8)
     if [ -n "$mode_micro" ] && [ "$mode_micro" != "off" ] && [ "$mode_micro" != "OFF" ]; then
         kill_process "rz_microSe_manager"
         start_bg "micro_manager" "$SCRIPTS_DIR/sensors/mic/rz_microSe_manager.sh"

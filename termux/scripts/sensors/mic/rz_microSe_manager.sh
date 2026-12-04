@@ -58,7 +58,11 @@
 #
 # INTERACTIONS
 # ------------
-#   Appelé par  : bootstrap SE au démarrage (daemon)
+#   Appelé par  : rz_start.sh au démarrage de SE, seulement si modeMicro ≠ off
+#                 (v1.8 : mode lu dans mic_config.json) ;
+#                 rz_state-manager.sh 2.3, qui le RELANCE à chaque ordre SP
+#                 modeMicro / paraMicro (après avoir écrit mic_config.json), et
+#                 l'ARRÊTE sans le relancer quand le mode passe à off
 #   Lit         : config/sensors/mic_config.json
 #   Lit         : config/global.json (.CfgS.modeRZ, .CfgS.typePtge)
 #   Lance       : rz_balayage_sonore.sh (modes orientation/surveillance)
@@ -68,6 +72,9 @@
 # -----------
 # - termux-microphone-record + ffmpeg requis (pkg install ffmpeg termux-api).
 # - Un seul enregistrement actif à la fois (LOCK_FILE).
+# - 🔬 Le micro du téléphone est aussi celui de la commande vocale (AutoVoice,
+#   Tasker). Les deux en même temps peuvent se gêner : d'où modeMicro = off au
+#   départ (décision de Vincent du 04/12/2026).
 # - winSize >= freqCont (sinon fenêtre glissante sans sens).
 # - Le balayage est lancé en sous-shell non bloquant (&).
 #   Un seul balayage à la fois (vérifié via PID_BALAYAGE).
@@ -80,7 +87,10 @@
 #   rz_balayage_sonore.sh : dans le même répertoire
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.2  (29/11/2026 - Claude) : catégorie E réservée aux URGENCES (règle R0_DetectUrgence de SP : toute
+# VERSION : 2.3  (04/12/2026 - Claude) : COMMENTAIRES SEULEMENT, code inchangé :
+#           qui lance et relance ce script (rz_start.sh 1.8, rz_state-manager.sh 2.3),
+#           et partage du micro avec la commande vocale.
+# VERSION PRÉCÉDENTE : 2.2  (29/11/2026 - Claude) : catégorie E réservée aux URGENCES (règle R0_DetectUrgence de SP : toute
 #           trame E = urgence). Constaté le 29/11 : un simple « statusGyro = OFF »
 #           mettait le robot en urgence. Décision de Vincent : corriger à la source,
 #           les informations non urgentes partent en catégorie I.
@@ -436,7 +446,7 @@ run_cycle() {
 
 main() {
     log_mic "=========================================="
-    log_mic "Démarrage rz_microSe_manager.sh  v2.2"
+    log_mic "Démarrage rz_microSe_manager.sh  v2.3"
     log_mic "=========================================="
 
     # Vérifications dépendances

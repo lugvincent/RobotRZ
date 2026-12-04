@@ -82,12 +82,26 @@
 #
 # DÉPENDANCES
 # -----------
-#   jq, ffmpeg, termux-microphone-record (termux-api), bc
+#   jq, ffmpeg, awk, termux-microphone-record (termux-api)   (v2.4 : plus de bc)
 #   fifo_termux_in : créé par fifo_manager.sh
 #   rz_balayage_sonore.sh : dans le même répertoire
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.3  (04/12/2026 - Claude) : COMMENTAIRES SEULEMENT, code inchangé :
+# VERSION : 2.4  (04/12/2026 - Claude) : MESURE DU NIVEAU SONORE RÉPARÉE.
+#           Constaté sur le Doro le 04/12 : « bc non installé », le manager
+#           s'arrêtait aussitôt. En lisant la suite, la mesure (read_rms) n'aurait
+#           pas fonctionné non plus, pour trois raisons :
+#             1. termux-microphone-record rend la main AUSSITÔT et enregistre en
+#                arrière-plan (jusqu'à 15 min par défaut). Le fichier était donc
+#                analysé pendant l'enregistrement, et l'appel suivant répondait
+#                « Recording already in progress! » ;
+#             2. « -d » ne fixe pas une durée : il veut dire « réglages par
+#                défaut ». La durée se règle avec « -l » (secondes entières) ;
+#             3. /tmp n'existe pas sous Android.
+#           Désormais : démarrage, attente de winSize ms, arrêt explicite
+#           (termux-microphone-record -q), puis analyse du fichier terminé,
+#           rangé dans fifo/. Plus besoin de bc : les calculs passent par awk.
+# VERSION PRÉCÉDENTE : 2.3  (04/12/2026 - Claude) : COMMENTAIRES SEULEMENT, code inchangé :
 #           qui lance et relance ce script (rz_start.sh 1.8, rz_state-manager.sh 2.3),
 #           et partage du micro avec la commande vocale.
 # VERSION PRÉCÉDENTE : 2.2  (29/11/2026 - Claude) : catégorie E réservée aux URGENCES (règle R0_DetectUrgence de SP : toute
@@ -114,7 +128,10 @@ MIC_CONFIG="$BASE_DIR/config/sensors/mic_config.json"
 FIFO_OUT="$BASE_DIR/fifo/fifo_termux_in"
 LOG_FILE="$BASE_DIR/logs/microse_manager.log"
 LOCK_FILE="$BASE_DIR/logs/microse.lock"
-WAV_TEMP="/tmp/microse_measure.wav"
+# (v2.4) Fichier de mesure dans le dossier privé de Termux (/tmp n'existe pas sous
+# Android). Extension .m4a : c'est le format par défaut de termux-microphone-record
+# (encodeur AAC), qu'ffmpeg sait lire.
+WAV_TEMP="$BASE_DIR/fifo/microse_mesure.m4a"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # =============================================================================
@@ -221,16 +238,22 @@ load_config() {
 # =============================================================================
 
 read_rms() {
-    local duration_s
-    # Conversion winSize ms → secondes avec 2 décimales pour termux-microphone-record
-    duration_s=$(echo "scale=2; $winSize / 1000" | bc)
+    # (v2.4) termux-microphone-record rend la main AUSSITÔT et enregistre en tâche
+    # de fond. On démarre, on attend winSize ms, on arrête explicitement (-q), puis
+    # on laisse 0,3 s à Android pour finir d'écrire le fichier avant de l'analyser.
+    local attente_s
+    attente_s=$(awk -v ms="$winSize" 'BEGIN { printf "%.3f", ms / 1000 }')
 
-    # Enregistrement WAV (supprime le fichier précédent)
     rm -f "$WAV_TEMP"
-    termux-microphone-record -d "$duration_s" -f "$WAV_TEMP" 2>/dev/null
+    termux-microphone-record -q >/dev/null 2>&1          # sécurité : arrête un enregistrement resté ouvert
+    # -l 5 : limite de 5 s, filet si l'arrêt explicite ci-dessous ne passait pas
+    termux-microphone-record -f "$WAV_TEMP" -l 5 >/dev/null 2>&1
+    sleep "$attente_s"
+    termux-microphone-record -q >/dev/null 2>&1
+    sleep 0.3
 
-    if [ ! -f "$WAV_TEMP" ]; then
-        log_mic "WARN : enregistrement WAV échoué"
+    if [ ! -s "$WAV_TEMP" ]; then                        # absent ou vide
+        log_mic "WARN : enregistrement échoué (fichier absent ou vide)"
         echo "0"
         return
     fi
@@ -446,11 +469,11 @@ run_cycle() {
 
 main() {
     log_mic "=========================================="
-    log_mic "Démarrage rz_microSe_manager.sh  v2.3"
+    log_mic "Démarrage rz_microSe_manager.sh  v2.4"
     log_mic "=========================================="
 
     # Vérifications dépendances
-    for tool in jq ffmpeg bc; do
+    for tool in jq ffmpeg awk; do                         # (v2.4) bc n'est plus utilisé
         if ! command -v "$tool" &>/dev/null; then
             log_mic "ERREUR CRITIQUE : $tool non installé. Arrêt."
             exit 1
@@ -500,12 +523,14 @@ main() {
 
         # Pause inter-cycles (freqCont ms → secondes)
         local sleep_s
-        sleep_s=$(echo "scale=3; $freqCont / 1000" | bc)
+        sleep_s=$(awk -v ms="$freqCont" 'BEGIN { printf "%.3f", ms / 1000 }')   # (v2.4) sans bc
         sleep "$sleep_s"
     done
 }
 
 # Nettoyage sur sortie
-trap 'rm -f "$LOCK_FILE" "$WAV_TEMP"; log_mic "Arrêt du manager."' EXIT
+# (v2.4) Arrête aussi un éventuel enregistrement en cours (sinon le micro resterait
+# pris jusqu'à 5 s après l'arrêt du manager).
+trap 'termux-microphone-record -q >/dev/null 2>&1; rm -f "$LOCK_FILE" "$WAV_TEMP"; log_mic "Arrêt du manager."' EXIT
 
 main

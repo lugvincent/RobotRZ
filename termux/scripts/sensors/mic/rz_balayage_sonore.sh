@@ -41,11 +41,16 @@
 #
 # DÉPENDANCES
 # -----------
-#   ffmpeg, termux-microphone-record, bc
+#   ffmpeg, termux-microphone-record, awk   (v2.1 : plus de bc)
 #   fifo_termux_in (argument $4)
 #
 # AUTEUR  : Vincent Philippe
-# VERSION : 2.0  (VPIV Srv:TGD via FIFO, sans mosquitto_pub, timeout global,
+# VERSION : 2.1  (04/12/2026 - Claude) : mesure réparée, comme rz_microSe_manager.sh
+#           2.4 : termux-microphone-record rend la main aussitôt (enregistrement en
+#           arrière-plan) et « -d » ne fixe pas une durée ; /tmp n'existe pas sous
+#           Android ; bc absent du Doro. Désormais : démarrage, attente, arrêt
+#           explicite (-q), analyse du fichier terminé ; calculs par awk.
+# VERSION PRÉCÉDENTE : 2.0  (VPIV Srv:TGD via FIFO, sans mosquitto_pub, timeout global,
 #                  retour position 0°, gestion RMS=0)
 # DATE    : 2026-03-05
 # =============================================================================
@@ -60,7 +65,9 @@ WIN_SIZE_MS="${3:-300}"
 FIFO_OUT="${4:-/tmp/fifo_termux_in}"
 LOG_FILE="${5:-/tmp/balayage.log}"
 
-WAV_TEMP="/tmp/microse_measure.wav"
+# (v2.1) Même fichier que rz_microSe_manager.sh 2.4 : dans le dossier de la FIFO de
+# sortie (fifo/), que le manager passe en 4e argument. /tmp n'existe pas sous Android.
+WAV_TEMP="$(dirname "$FIFO_OUT")/microse_mesure.m4a"
 
 # =============================================================================
 # UTILITAIRES
@@ -98,13 +105,18 @@ set_servo_tgd() {
 # Mesure RMS à la position courante
 # Retourne RMS×10 (entier 0–1000)
 read_rms_position() {
-    local duration_s
-    duration_s=$(echo "scale=2; $WIN_SIZE_MS / 1000" | bc)
+    # (v2.1) Démarrage, attente de WIN_SIZE_MS, arrêt explicite, puis analyse
+    local attente_s
+    attente_s=$(awk -v ms="$WIN_SIZE_MS" 'BEGIN { printf "%.3f", ms / 1000 }')
 
     rm -f "$WAV_TEMP"
-    termux-microphone-record -d "$duration_s" -f "$WAV_TEMP" 2>/dev/null
+    termux-microphone-record -q >/dev/null 2>&1
+    termux-microphone-record -f "$WAV_TEMP" -l 5 >/dev/null 2>&1
+    sleep "$attente_s"
+    termux-microphone-record -q >/dev/null 2>&1
+    sleep 0.3
 
-    if [ ! -f "$WAV_TEMP" ]; then
+    if [ ! -s "$WAV_TEMP" ]; then
         echo "0"
         return
     fi
